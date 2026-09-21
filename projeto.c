@@ -17,6 +17,14 @@
         char *nome;
     } Conta;
 
+void LimparTela() {
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+}
+
 void CriarConta(Conta *contas, int n) {
     printf("\nPrepare-se para criar a(s) sua(s) conta(s)!\n\n");
     int r = 1;
@@ -31,6 +39,54 @@ void CriarConta(Conta *contas, int n) {
         printf("[0] para voltar para o menu\n\n");
 
         scanf("%d", &r);
+        if (r < 0 || r > 5) {
+            printf("Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
+        }
+    }
+}
+
+void RegistrarLancamentos(Conta *contas, int n) {
+    int r = 1;
+    while (r != -1) {
+        printf("\nEm qual conta quer fazer o seu lancamento?\n\n");
+        printf("[1] Ativo\n");
+        printf("[2] Passivo\n");
+        printf("[3] Receita\n");
+        printf("[4] Despesa\n");
+        printf("[5] Patrimonio liquido\n");
+        printf("\n");
+        printf("[0] para voltar para o menu\n\n");
+
+        scanf("%d", &r);
+
+        if (r == 0) {
+
+        }
+
+        if (r < 0 || r > 5) {
+            printf("Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
+        }
+    }
+}
+
+void ExibirSaldo(Conta *contas, int n) {
+    int r = 1;
+    while (r != -1) {
+        printf("\nQuer ver o saldo de qual conta?\n\n");
+        printf("[1] Ativo\n");
+        printf("[2] Passivo\n");
+        printf("[3] Receita\n");
+        printf("[4] Despesa\n");
+        printf("[5] Patrimonio liquido\n");
+        printf("\n");
+        printf("[0] para voltar para o menu\n\n");
+
+        scanf("%d", &r);
+
+        if (r == 0) {
+            Menu(contas);
+        }
+
         if (r < 0 || r > 5) {
             printf("Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
         }
@@ -54,7 +110,18 @@ void Menu(Conta *contas) {
     printf("[3] Exibir saldo\n\n");
     printf("[9] Desligar o MINUS\n");
     char r; scanf ("%c", &r);
-    if (r == '1') CriarConta(contas, 5);
+    if (r == '1') {
+        CriarConta(contas, 5);
+        LimparTela();
+    }
+    if (r == '2') {
+        RegistrarLancamentos(contas, 5);
+        LimparTela();
+    }
+    if (r == '3') {
+        ExibirSaldo(contas, 5);
+        LimparTela();
+    }
 }
 
 int main() {
