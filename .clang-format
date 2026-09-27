@@ -1,0 +1,10 @@
+---
+Language: Cpp
+BasedOnStyle: Chromium
+BreakBeforeBraces: Attach
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+AllowShortBlocksOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: false
+...
