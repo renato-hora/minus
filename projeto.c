@@ -1,6 +1,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+
+void Limpar_Tela() {
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+    printf("\033[H\033[2J");
+    fflush(stdout);
+}
+
+void Esperar(double segundos) {
+    clock_t tempo_alvo = clock() + (segundos * CLOCKS_PER_SEC);
+    while (clock() < tempo_alvo) {
+    }
+}
 
 typedef enum { SAIR, CONTINUAR } Estado_Programa;
 
@@ -20,17 +37,6 @@ typedef struct Conta {
     char *nome;
     char *codigo_hierarquico;
 } Conta;
-
-
-void Limpar_Tela() {
-#ifdef _WIN32
-    system("cls");
-#else
-    system("clear");
-#endif
-    printf("\033[H\033[2J");
-    fflush(stdout);
-}
 
 
 Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo) {
@@ -74,6 +80,9 @@ void Criar_Conta(Conta *contas, int n) {
     int r = -1;
     while (r != 0) {
         Limpar_Tela();
+        printf("Entrando na criacao de contas...");
+        Esperar(1.5);
+        Limpar_Tela();
 
         printf("Principais contas:\n");
         printf("[1] Ativo\n");
@@ -88,11 +97,14 @@ void Criar_Conta(Conta *contas, int n) {
 
         if (r == 0) {
             Limpar_Tela();
+            printf("Voltando...");
+            Esperar(1.5);
             return;
         }
 
         if (r >= 1 && r <= n) {
             printf("\nOpcao selecionada: %s \n", contas[r - 1].nome);
+            Esperar(1.0);
         } else {
             printf(
                 "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
@@ -104,6 +116,9 @@ void Criar_Conta(Conta *contas, int n) {
 void Registrar_Lancamentos(Conta *contas, int n) {
     int r = -1;
     while (r != 0) {
+        Limpar_Tela();
+        printf("Entrando em registro de lancamento...");
+        Esperar(1.5);
         Limpar_Tela();
 
         printf("\nEm qual conta quer fazer o seu lancamento?\n\n");
@@ -119,11 +134,14 @@ void Registrar_Lancamentos(Conta *contas, int n) {
 
         if (r == 0) {
             Limpar_Tela();
+            printf("Voltando...");
+            Esperar(1.5);
             return;
         }
 
         if (r >= 1 && r <= n) {
             printf("\nOpcao selecionada: %s \n", contas[r - 1].nome);
+            Esperar(1.0);
         } else {
             printf(
                 "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
@@ -135,6 +153,9 @@ void Registrar_Lancamentos(Conta *contas, int n) {
 void Exibir_Saldo(Conta *contas, int n) {
     int r = -1;
     while (r != 0) {
+        Limpar_Tela();
+        printf("Entrando em Exibir saldo...");
+        Esperar(1.5);
         Limpar_Tela();
 
         printf("\nQuer ver o saldo de qual conta?\n\n");
@@ -150,14 +171,18 @@ void Exibir_Saldo(Conta *contas, int n) {
 
         if (r == 0) {
             Limpar_Tela();
+            printf("Voltando...");
+            Esperar(1.5);
             return;
         }
 
         if (r >= 1 && r <= n) {
             printf("\nOpcao selecionada: %s \n", contas[r - 1].nome);
+            Esperar(1.0);
         } else {
             printf(
                 "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
+            Esperar(1.5);
         }
     }
 }
@@ -181,9 +206,12 @@ int Menu(Conta *contas) {
     } else if (r == '3') {
         Exibir_Saldo(contas, 5);
     } else if (r == '9') {
+        printf("\nSaindo...");
+        Esperar(1.5);
         return SAIR;
     } else {
-        printf("Digito invalido, por favor tente novamente");
+        printf("Digito invalido, por favor selecione uma das opcoes acima");
+        Esperar(3);
     }
     Limpar_Tela();
     return CONTINUAR;
@@ -197,8 +225,6 @@ int main() {
         {0.0, NULL, SEM_VALOR, 0, 0, "Despesa", "4"},
         {0.0, NULL, SEM_VALOR, 0, 0, "Patrimonio liquido", "5"}
     };
-
-    printf("---------- Bem vindo ao MINUS ----------\n\n");
 
     int rodando = 1;
     while (rodando) {
