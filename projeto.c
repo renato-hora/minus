@@ -13,11 +13,13 @@ void Limpar_Tela() {
     fflush(stdout);
 }
 
+
 void Esperar(double segundos) {
     clock_t tempo_alvo = clock() + (segundos * CLOCKS_PER_SEC);
     while (clock() < tempo_alvo) {
     }
 }
+
 
 typedef enum { SAIR, CONTINUAR } Estado_Programa;
 
