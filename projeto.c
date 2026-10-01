@@ -25,7 +25,7 @@ void LimparTela() {
 #else
     system("clear");
 #endif
-    printf("\033[H\033[2J"); // Garante a limpeza na janela emulada do CLion
+    printf("\033[H\033[2J");
     fflush(stdout);
 }
 
