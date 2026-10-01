@@ -42,6 +42,19 @@ typedef struct Conta {
 } Conta;
 
 
+double Calcular_Saldo(const Conta *conta) {
+    if (conta == NULL) return 0.0;
+
+    double total = conta->valor;
+    for (int i = 0; i < conta->quantidade_filhas; i++) {
+        total += Calcular_Saldo(conta->contas_filhas[i]);
+    }
+    return total;
+}
+
+
+void Exibir_Contas_Hierarquia();
+
 Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo) {
     Conta *nova = (Conta *) malloc(sizeof(Conta));
     if (nova == NULL) return NULL;
