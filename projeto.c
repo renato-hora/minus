@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+
 void Limpar_Tela() {
 #ifdef _WIN32
     system("cls");
