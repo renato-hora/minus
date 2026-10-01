@@ -52,6 +52,21 @@ double Calcular_Saldo(const Conta *conta) {
     return total;
 }
 
+void Exibir_Contas_Hierarquia(const Conta *conta, int nivel) {
+    if (conta == NULL) return;
+
+    for (int i = 0; i < nivel; i++) {
+        printf("   ");
+    }
+    double saldo_total = Calcular_Saldo(conta);
+    printf("%s - %s: %.2f\n", conta->codigo_hierarquico, conta->nome, saldo_total);
+
+    for (int i = 0; i < conta->quantidade_filhas; i++) {
+        Exibir_Contas_Hierarquia(conta->contas_filhas[i], nivel + 1);
+    }
+}
+
+
 int Existe_Codigo(const Conta *contas, int n, const char *codigo) {
     if (contas == NULL || codigo == NULL) return 0;
 
@@ -95,8 +110,6 @@ int Existe_Codigo(const Conta *contas, int n, const char *codigo) {
 }
 
 
-void Exibir_Contas_Hierarquia();
-
 Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo) {
     Conta *nova = (Conta *) malloc(sizeof(Conta));
     if (nova == NULL) return NULL;
@@ -132,6 +145,7 @@ void Adicionar_Conta_Filha(Conta *pai, Conta *filha) {
     pai->contas_filhas[pai->quantidade_filhas] = filha;
     pai->quantidade_filhas++;
 }
+
 
 void Criar_Conta(Conta *contas, int n) {
     printf("\nPrepare-se para criar a(s) sua(s) conta(s)!\n\n");
@@ -170,7 +184,8 @@ void Criar_Conta(Conta *contas, int n) {
             printf("\n--- Criar nova subconta em '%s' ---\n", contas[r - 1].nome);
 
             char cod_sugerido[64];
-            snprintf(cod_sugerido, sizeof(cod_sugerido), "%s.%d", contas[r - 1].codigo_hierarquico, contas[r - 1].quantidade_filhas + 1);
+            snprintf(cod_sugerido, sizeof(cod_sugerido), "%s.%d", contas[r - 1].codigo_hierarquico,
+                     contas[r - 1].quantidade_filhas + 1);
 
             printf("Informe o codigo hierarquico (sugerido: %s): ", cod_sugerido);
             scanf(" %s", cod_sub);
@@ -193,7 +208,8 @@ void Criar_Conta(Conta *contas, int n) {
             if (nova_conta != NULL) {
                 nova_conta->valor = valor_inicial;
                 Adicionar_Conta_Filha(&contas[r - 1], nova_conta);
-                printf("\n[SUCESSO] Conta '%s - %s' adicionada com sucesso!\n", nova_conta->codigo_hierarquico, nova_conta->nome);
+                printf("\n[SUCESSO] Conta '%s - %s' adicionada com sucesso!\n", nova_conta->codigo_hierarquico,
+                       nova_conta->nome);
             } else {
                 printf("\n[ERRO] Falha ao alocar memoria para a nova conta!\n");
             }
@@ -271,8 +287,19 @@ void Exibir_Saldo(Conta *contas, int n) {
         }
 
         if (r >= 1 && r <= n) {
-            printf("\nOpcao selecionada: %s \n", contas[r - 1].nome);
-            Esperar(1.0);
+            Limpar_Tela();
+            printf("\nOpcao selecionada: %s \n\n", contas[r - 1].nome);
+            printf("================ SALDOS ================\n\n");
+
+            Exibir_Contas_Hierarquia(&contas[r - 1], 0);
+
+            int opcao_voltar = -1;
+            printf("\n========================================\n");
+            printf("Digite [0] e pressione Enter para voltar: ");
+
+            while (opcao_voltar != 0) {
+                scanf("%d", &opcao_voltar);
+            }
         } else {
             printf(
                 "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
