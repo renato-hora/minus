@@ -339,6 +339,22 @@ void Exibir_Saldo(Conta *contas, int n) {
     }
 }
 
+void Liberar_Contas(Conta *conta, int eh_conta_raiz) {
+    if (conta == NULL)
+        return;
+    
+    for (int i = 0; i < conta->quantidade_filhas; i++)
+        Liberar_Contas(conta->contas_filhas[i], 0);
+
+    if (conta->contas_filhas != NULL)
+        free(conta->contas_filhas);
+    
+    if (!eh_conta_raiz) {
+        free(conta->nome);
+        free(conta->codigo_hierarquico);
+        free(conta);
+    }
+}
 
 int Menu(Conta *contas) {
     printf("--------------------- MENU ---------------------\n");
@@ -383,5 +399,8 @@ int main() {
         rodando = Menu(todas);
     }
 
+    for (int i = 0; i < 5; i++)
+        Liberar_Contas(&todas[i], 1);
+    
     return 0;
 }
