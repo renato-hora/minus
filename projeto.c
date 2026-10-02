@@ -149,6 +149,10 @@ void Adicionar_Conta_Filha(Conta *pai, Conta *filha) {
     pai->quantidade_filhas++;
 }
 
+void Limpar_Buffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF) { }
+}
 
 void Criar_Conta(Conta *contas, int n) {
     printf("\nPrepare-se para criar a(s) sua(s) conta(s)!\n\n");
@@ -169,6 +173,7 @@ void Criar_Conta(Conta *contas, int n) {
         printf("[0] para voltar para o menu\n\n");
 
         scanf("%d", &r);
+        Limpar_Buffer();
 
         if (r == 0) {
             Limpar_Tela();
@@ -190,6 +195,7 @@ void Criar_Conta(Conta *contas, int n) {
             char cod_sub[64];
             printf("Informe o codigo hierarquico (sugerido: %s): ", cod_sugerido);
             scanf(" %s", cod_sub);
+            Limpar_Buffer();
 
             if (cod_sub[0] - '0' != r) {
                 printf("\n[ERRO] O codigo deve comecar com %d para a categoria '%s'.\n", r, contas[r - 1].nome);
@@ -238,10 +244,12 @@ void Criar_Conta(Conta *contas, int n) {
             char nome_sub[100];
             printf("Informe o nome da nova conta: ");
             scanf(" %[^\n]", nome_sub);
+            Limpar_Buffer();
 
             int tipo_input;
             printf("Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
             scanf("%d", &tipo_input);
+            Limpar_Buffer();
             while (tipo_input < 1 || tipo_input > 2) {
                 printf("\n[ERRO] Entrada invalida para o tipo de conta\n");
                 printf("\nTente novamente...\n\n");
@@ -249,6 +257,7 @@ void Criar_Conta(Conta *contas, int n) {
 
                 printf("Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
                 scanf("%d", &tipo_input);
+                Limpar_Buffer();
             }
             
             Tipo_Conta tipo_conta;
@@ -294,6 +303,7 @@ void Registrar_Lancamentos(Conta *contas, int n) {
         printf("[0] para voltar para o menu\n\n");
 
         scanf("%d", &r);
+        Limpar_Buffer();
 
         if (r == 0) {
             Limpar_Tela();
@@ -331,6 +341,7 @@ void Exibir_Saldo(Conta *contas, int n) {
         printf("[0] para voltar para o menu\n\n");
 
         scanf("%d", &r);
+        Limpar_Buffer();
 
         if (r == 0) {
             Limpar_Tela();
@@ -352,6 +363,7 @@ void Exibir_Saldo(Conta *contas, int n) {
 
             while (opcao_voltar != SAIR) {
                 scanf("%d", &opcao_voltar);
+                Limpar_Buffer();
             }
         } else {
             printf(
@@ -388,6 +400,7 @@ int Menu(Conta *contas) {
 
     char r;
     scanf(" %c", &r);
+    Limpar_Buffer();
 
     if (r == '1') {
         Criar_Conta(contas, 5);
