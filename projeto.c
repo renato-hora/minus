@@ -52,6 +52,7 @@ double Calcular_Saldo(const Conta *conta) {
     return total;
 }
 
+
 void Exibir_Contas_Hierarquia(const Conta *conta, int nivel) {
     if (conta == NULL) return;
 
@@ -149,8 +150,8 @@ void Adicionar_Conta_Filha(Conta *pai, Conta *filha) {
 
 void Criar_Conta(Conta *contas, int n) {
     printf("\nPrepare-se para criar a(s) sua(s) conta(s)!\n\n");
-    int r = -1;
-    while (r != 0) {
+    int r = CONTINUAR;
+    while (r != SAIR) {
         Limpar_Tela();
         printf("Entrando na criacao de contas...");
         Esperar(1.5);
@@ -224,8 +225,8 @@ void Criar_Conta(Conta *contas, int n) {
 
 
 void Registrar_Lancamentos(Conta *contas, int n) {
-    int r = -1;
-    while (r != 0) {
+    int r = CONTINUAR;
+    while (r != SAIR) {
         Limpar_Tela();
         printf("Entrando em registro de lancamento...");
         Esperar(1.5);
@@ -261,8 +262,8 @@ void Registrar_Lancamentos(Conta *contas, int n) {
 
 
 void Exibir_Saldo(Conta *contas, int n) {
-    int r = -1;
-    while (r != 0) {
+    int r = CONTINUAR;
+    while (r != SAIR) {
         Limpar_Tela();
         printf("Entrando em Exibir saldo...");
         Esperar(1.5);
@@ -293,11 +294,11 @@ void Exibir_Saldo(Conta *contas, int n) {
 
             Exibir_Contas_Hierarquia(&contas[r - 1], 0);
 
-            int opcao_voltar = -1;
+            int opcao_voltar = CONTINUAR;
             printf("\n========================================\n");
             printf("Digite [0] e pressione Enter para voltar: ");
 
-            while (opcao_voltar != 0) {
+            while (opcao_voltar != SAIR) {
                 scanf("%d", &opcao_voltar);
             }
         } else {
@@ -315,7 +316,7 @@ int Menu(Conta *contas) {
     printf("[1] Criar contas\n");
     printf("[2] Registrar lancamentos\n");
     printf("[3] Exibir saldo\n\n");
-    printf("[9] Desligar o MINUS\n");
+    printf("[0] Desligar o MINUS\n");
 
     char r;
     scanf(" %c", &r);
@@ -326,7 +327,7 @@ int Menu(Conta *contas) {
         Registrar_Lancamentos(contas, 5);
     } else if (r == '3') {
         Exibir_Saldo(contas, 5);
-    } else if (r == '9') {
+    } else if (r == '0') {
         printf("\nSaindo...");
         Esperar(1.5);
         return SAIR;
@@ -347,7 +348,7 @@ int main() {
         {0.0, NULL, SEM_VALOR, 0, 0, "Patrimonio liquido", "5"}
     };
 
-    int rodando = 1;
+    int rodando = CONTINUAR;
     while (rodando) {
         rodando = Menu(todas);
     }
