@@ -242,6 +242,15 @@ void Criar_Conta(Conta *contas, int n) {
             int tipo_input;
             printf("Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
             scanf("%d", &tipo_input);
+            while (tipo_input < 1 || tipo_input > 2) {
+                printf("\n[ERRO] Entrada invalida para o tipo de conta\n");
+                printf("\nTente novamente...\n\n");
+                Esperar(2.0);
+
+                printf("Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
+                scanf("%d", &tipo_input);
+            }
+            
             Tipo_Conta tipo_conta;
             if (tipo_input == 2)
                 tipo_conta = COM_VALOR;
