@@ -16,6 +16,8 @@ void Limpar_Tela() {
 
 
 void Esperar(double segundos) {
+    fflush(stdout);
+
     clock_t tempo_alvo = clock() + (segundos * CLOCKS_PER_SEC);
     while (clock() < tempo_alvo) {
     }
