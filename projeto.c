@@ -237,7 +237,7 @@ void Criar_Conta(Conta *contas, int n) {
 
             char nome_sub[100];
             printf("Informe o nome da nova conta: ");
-            scanf(" %s", nome_sub);
+            scanf(" %[^\n]", nome_sub);
 
             int tipo_input;
             printf("Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
