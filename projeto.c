@@ -193,13 +193,13 @@ void Criar_Conta(Conta *contas, int n) {
 
             if (cod_sub[0] - '0' != r) {
                 printf("\n[ERRO] O codigo deve comecar com %d para a categoria '%s'.\n", r, contas[r - 1].nome);
-                Esperar(2.0);
+                Esperar(3.0);
                 continue;
             }
 
             if (Buscar_Conta(contas, n, cod_sub) != NULL) {
                 printf("\n[ERRO] A conta com o codigo '%s' ja existe! Operacao cancelada.\n", cod_sub);
-                Esperar(2.0);
+                Esperar(3.0);
                 continue;
             }
 
@@ -209,7 +209,7 @@ void Criar_Conta(Conta *contas, int n) {
             char *ultimo_ponto = strrchr(cod_pai, '.'); 
             if (ultimo_ponto == NULL) {
                 printf("\n[ERRO] Formato invalido! Use pontos para hierarquia (ex: %d.1).\n", r);
-                Esperar(2.0);
+                Esperar(3.0);
                 continue;
             }
 
@@ -218,7 +218,20 @@ void Criar_Conta(Conta *contas, int n) {
             Conta *pai = Buscar_Conta(contas, n, cod_pai);
             if (pai == NULL) {
                 printf("\n[ERRO] O codigo pai '%s' nao existe! Crie-o primeiro para depois criar a filha.\n", cod_pai);
-                Esperar(2.0);
+                Esperar(3.0);
+                continue;
+            }
+
+            const char *str_sufixo = strrchr(cod_sub, '.') + 1;
+
+            int sufixo = atoi(str_sufixo);
+            int sufixo_esperado = pai->quantidade_filhas + 1;
+
+            if (sufixo <= 0 || sufixo > sufixo_esperado) {
+                printf("\n[ERRO] O final do codigo ('%s') eh invalido!\n", str_sufixo);
+                printf("Para a conta pai '%s', o proximo numero sequencial deve ser '%d'.\n", 
+                       pai->codigo_hierarquico, sufixo_esperado);
+                Esperar(3.5);
                 continue;
             }
 
