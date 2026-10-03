@@ -215,6 +215,35 @@ int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade
     return 1;
 }
 
+void Listar_Lancamentos(const Lancamento *lancamentos, int quantidade) {
+    Limpar_Tela();
+    printf("================ HISTORICO DE LANCAMENTOS ================\n\n");
+
+    if (quantidade == 0) {
+        printf("Nenhum lancamento registrado ate o momento.\n");
+    } else {
+        for (int i = 0; i < quantidade; i++) {
+            printf("ID: %d | Data: %s\n", lancamentos[i].identificador, lancamentos[i].data_hora);
+            printf("Descricao: %s\n", lancamentos[i].descricao);
+            printf("Partidas:\n");
+            for (int j = 0; j < lancamentos[i].quantidade_partidas; j++) {
+                printf("  - Conta: %s | Tipo: %s | Valor: R$ %.2f\n",
+                       lancamentos[i].partidas[j].codigo_conta,
+                       lancamentos[i].partidas[j].tipo == DEBITO ? "DEBITO" : "CREDITO",
+                       lancamentos[i].partidas[j].valor_centavos / 100.0);
+            }
+            printf("----------------------------------------------------------\n");
+        }
+    }
+
+    printf("\nDigite [0] e pressione Enter para voltar: ");
+    int voltar = 1;
+    while (voltar != 0) {
+        scanf("%d", &voltar);
+        Limpar_Buffer();
+    }
+}
+
 
 int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_destino) {
     char codigo_conta[64];
@@ -686,10 +715,10 @@ void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade) {
 
 int Menu(Conta *contas, Lancamento **lancamentos, int *quantidade, int *capacidade) {
     printf("--------------------- MENU ---------------------\n");
-    printf("Digite os numeros de acordo com o que voce quer:\n");
     printf("[1] Criar contas\n");
     printf("[2] Registrar lancamentos\n");
-    printf("[3] Exibir saldo\n\n");
+    printf("[3] Listar lancamentos\n"); 
+    printf("[4] Exibir saldo\n\n");
     printf("[0] Desligar o MINUS\n");
 
     char opcao_menu;
