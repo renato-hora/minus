@@ -216,7 +216,7 @@ int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade
 }
 
 
-int Ler_Uma_Partida(Conta *contas, int quantidade_contas, int opcao_categoria, Partida *partida_destino) {
+int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_destino) {
     char codigo_conta[64];
     printf("Codigo da conta [0 para cancelar]: ");
     scanf(" %s", codigo_conta);
@@ -226,16 +226,9 @@ int Ler_Uma_Partida(Conta *contas, int quantidade_contas, int opcao_categoria, P
         return 0;
     }
 
-    if (codigo_conta[0] - '0' != opcao_categoria) {
-        printf("O codigo da conta deve pertencer a categoria '%s' (iniciar com %d)!\n",
-               contas[opcao_categoria - 1].nome, opcao_categoria);
-        return -1;
-    }
-
-
-    Conta *conta_encontrada = Buscar_Conta(&contas[opcao_categoria - 1], 1, codigo_conta);
+    Conta *conta_encontrada = Buscar_Conta(contas, quantidade_contas, codigo_conta);
     if (conta_encontrada == NULL) {
-        printf("Conta nao encontrada na categoria '%s'!\n", contas[opcao_categoria - 1].nome);
+        printf("Conta com o codigo '%s' nao encontrada!\n", codigo_conta);
         return -1;
     }
 
@@ -306,7 +299,7 @@ Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int opcao_catego
             partidas_temporarias = ponteiro_temporario;
         }
 
-        int resultado_leitura = Ler_Uma_Partida(contas, quantidade_contas, opcao_categoria,
+        int resultado_leitura = Ler_Uma_Partida(contas, quantidade_contas,
                                                 &partidas_temporarias[quantidade_partidas]);
 
         if (resultado_leitura == 1) {
@@ -513,7 +506,7 @@ void Criar_Conta(Conta *contas, int quantidade_contas) {
 
 
 void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **lancamentos, int *quantidade,
-                           int *capacidade) {
+                            int *capacidade) {
     int opcao_selecionada = CONTINUAR;
     while (opcao_selecionada != SAIR) {
         Limpar_Tela();
@@ -540,7 +533,7 @@ void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **la
             return;
         }
 
-        if (opcao_selecionada >= 1 && opcao_selecionada <= quantidade_contas) {
+        if (opcao_selecionada >= 1 && opcao_selecionada <= 5 && opcao_selecionada <= quantidade_contas) {
             Limpar_Tela();
             printf("\nOpcao selecionada: %s \n", contas[opcao_selecionada - 1].nome);
             Esperar(1.0);
@@ -573,10 +566,9 @@ void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **la
                 continue;
             }
 
-            Atualizar_Saldos_Lancamento(contas, quantidade_contas, partidas_temporarias, quantidade_partidas);
-
             if (Salvar_Lancamento(lancamentos, quantidade, capacidade, data_hora, descricao, partidas_temporarias,
                                   quantidade_partidas)) {
+                Atualizar_Saldos_Lancamento(contas, quantidade_contas, partidas_temporarias, quantidade_partidas);
                 printf("\nLancamento registrado com sucesso em %s!\n", data_hora);
             } else {
                 printf("\nFalha de memoria ao guardar o lancamento.\n");
@@ -591,7 +583,6 @@ void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **la
         }
     }
 }
-
 
 void Exibir_Saldo(Conta *contas, int quantidade_contas) {
     int opcao_selecionada = CONTINUAR;
