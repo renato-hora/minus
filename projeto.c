@@ -730,6 +730,8 @@ int Menu(Conta *contas, Lancamento **lancamentos, int *quantidade, int *capacida
     } else if (opcao_menu == '2') {
         Registrar_Lancamentos(contas, 5, lancamentos, quantidade, capacidade);
     } else if (opcao_menu == '3') {
+        Listar_Lancamentos(*lancamentos, *quantidade);
+    } else if (opcao_menu == '4') {
         Exibir_Saldo(contas, 5);
     } else if (opcao_menu == '0') {
         printf("\nSaindo...\n");
