@@ -34,10 +34,6 @@ typedef struct Lancamento {
     char data_hora[20];
 } Lancamento;
 
-
-Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hierarquico);
-
-
 void Limpar_Buffer() {
     int c;
     while ((c = getchar()) != '\n' && c != EOF) {
@@ -82,6 +78,47 @@ int Regra_Ouro(const Partida *partidas, int quantidade_partidas) {
     return total_debito == total_credito;
 }
 
+Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hierarquico) {
+    if (contas == NULL || codigo_hierarquico == NULL) return NULL;
+
+    int capacidade_pilha = 100;
+    int topo = 0;
+    Conta **pilha = (Conta **) malloc(capacidade_pilha * sizeof(Conta *));
+    if (pilha == NULL) return NULL;
+
+    for (int indice = 0; indice < quantidade_contas; indice++) {
+        pilha[topo++] = &contas[indice];
+    }
+
+    Conta *conta_encontrada = NULL;
+
+    while (topo > 0) {
+        Conta *conta_atual = pilha[--topo];
+
+        if (conta_atual->codigo_hierarquico && strcmp(conta_atual->codigo_hierarquico, codigo_hierarquico) == 0) {
+            conta_encontrada = conta_atual;
+            break;
+        }
+
+        for (int indice = 0; indice < conta_atual->quantidade_filhas; indice++) {
+            if (conta_atual->contas_filhas[indice] != NULL) {
+                if (topo >= capacidade_pilha) {
+                    capacidade_pilha *= 2;
+                    Conta **ponteiro_temporario = (Conta **) realloc(pilha, capacidade_pilha * sizeof(Conta *));
+                    if (ponteiro_temporario == NULL) {
+                        free(pilha);
+                        return NULL;
+                    }
+                    pilha = ponteiro_temporario;
+                }
+                pilha[topo++] = conta_atual->contas_filhas[indice];
+            }
+        }
+    }
+
+    free(pilha);
+    return conta_encontrada;
+}
 
 void Atualizar_Saldos_Lancamento(Conta *contas, int quantidade_contas, const Partida *partidas,
                                  int quantidade_partidas) {
@@ -145,47 +182,6 @@ void Exibir_Contas_Hierarquia(const Conta *conta, int nivel_hierarquia) {
 }
 
 
-Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hierarquico) {
-    if (contas == NULL || codigo_hierarquico == NULL) return NULL;
-
-    int capacidade_pilha = 100;
-    int topo = 0;
-    Conta **pilha = (Conta **) malloc(capacidade_pilha * sizeof(Conta *));
-    if (pilha == NULL) return NULL;
-
-    for (int indice = 0; indice < quantidade_contas; indice++) {
-        pilha[topo++] = &contas[indice];
-    }
-
-    Conta *conta_encontrada = NULL;
-
-    while (topo > 0) {
-        Conta *conta_atual = pilha[--topo];
-
-        if (conta_atual->codigo_hierarquico && strcmp(conta_atual->codigo_hierarquico, codigo_hierarquico) == 0) {
-            conta_encontrada = conta_atual;
-            break;
-        }
-
-        for (int indice = 0; indice < conta_atual->quantidade_filhas; indice++) {
-            if (conta_atual->contas_filhas[indice] != NULL) {
-                if (topo >= capacidade_pilha) {
-                    capacidade_pilha *= 2;
-                    Conta **ponteiro_temporario = (Conta **) realloc(pilha, capacidade_pilha * sizeof(Conta *));
-                    if (ponteiro_temporario == NULL) {
-                        free(pilha);
-                        return NULL;
-                    }
-                    pilha = ponteiro_temporario;
-                }
-                pilha[topo++] = conta_atual->contas_filhas[indice];
-            }
-        }
-    }
-
-    free(pilha);
-    return conta_encontrada;
-}
 
 
 int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade, const char *data_hora,
@@ -301,7 +297,7 @@ int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_desti
 }
 
 
-Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int opcao_categoria, int *quantidade_final) {
+Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_final) {
     int quantidade_partidas = 0;
     int capacidade_partidas = 0;
     Partida *partidas_temporarias = NULL;
@@ -583,7 +579,7 @@ void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **la
             if (strcmp(descricao, "0") == 0) continue;
 
             int quantidade_partidas = 0;
-            Partida *partidas_temporarias = Coletar_Partidas(contas, quantidade_contas, opcao_selecionada,
+            Partida *partidas_temporarias = Coletar_Partidas(contas, quantidade_contas,
                                                              &quantidade_partidas);
             if (partidas_temporarias == NULL || quantidade_partidas == 0) continue;
 
