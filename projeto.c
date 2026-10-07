@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+
 typedef enum { SAIR, CONTINUAR } Estado_Programa;
 
 typedef enum { SEM_VALOR, COM_VALOR } Tipo_Conta;
@@ -11,7 +12,7 @@ typedef enum { DEBITO, CREDITO } Tipo_Partida;
 
 
 typedef struct Conta {
-    double valor;
+    long long valor_centavos;
     struct Conta **contas_filhas;
     Tipo_Conta tipo;
     int quantidade_filhas;
@@ -33,6 +34,7 @@ typedef struct Lancamento {
     char *descricao;
     char data_hora[20];
 } Lancamento;
+
 
 void Limpar_Buffer() {
     int c;
@@ -64,19 +66,45 @@ void Obter_Data_Hora_Atual(char *destino_string, size_t tamanho_maximo) {
 }
 
 
-int Regra_Ouro(const Partida *partidas, int quantidade_partidas) {
-    unsigned long long total_debito = 0;
-    unsigned long long total_credito = 0;
+int Ler_Valor_Centavos(unsigned long long *centavos_out) {
+    long long reais = 0, centavos = 0;
+    char buffer[64];
 
-    for (int indice = 0; indice < quantidade_partidas; indice++) {
-        if (partidas[indice].tipo == DEBITO) {
-            total_debito += partidas[indice].valor_centavos;
-        } else {
-            total_credito += partidas[indice].valor_centavos;
-        }
+    printf("Valor (R$ ex: 120.00 ou 120,00): ");
+    if (scanf(" %63s", buffer) != 1) return 0;
+    Limpar_Buffer();
+
+    char *ponto = strchr(buffer, ',');
+    if (ponto) *ponto = '.';
+
+    ponto = strchr(buffer, '.');
+    if (ponto) {
+        *ponto = '\0';
+        reais = atoll(buffer);
+        char *cent_str = ponto + 1;
+        if (strlen(cent_str) == 1) centavos = (cent_str[0] - '0') * 10;
+        else if (strlen(cent_str) >= 2) centavos = (cent_str[0] - '0') * 10 + (cent_str[1] - '0');
+    } else {
+        reais = atoll(buffer);
+        centavos = 0;
     }
-    return total_debito == total_credito;
+
+    if (reais < 0 || centavos < 0) return 0;
+    *centavos_out = (unsigned long long) (reais * 100 + centavos);
+    return 1;
 }
+
+
+long long Calcular_Saldo_Centavos(const Conta *conta) {
+    if (conta == NULL) return 0;
+
+    long long total = conta->valor_centavos;
+    for (int i = 0; i < conta->quantidade_filhas; i++) {
+        total += Calcular_Saldo_Centavos(conta->contas_filhas[i]);
+    }
+    return total;
+}
+
 
 Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hierarquico) {
     if (contas == NULL || codigo_hierarquico == NULL) return NULL;
@@ -120,6 +148,32 @@ Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hie
     return conta_encontrada;
 }
 
+
+int Regra_Ouro(const Partida *partidas, int quantidade_partidas) {
+    unsigned long long total_debito = 0;
+    unsigned long long total_credito = 0;
+
+    for (int i = 0; i < quantidade_partidas; i++) {
+        if (partidas[i].tipo == DEBITO) {
+            total_debito += partidas[i].valor_centavos;
+        } else {
+            total_credito += partidas[i].valor_centavos;
+        }
+    }
+
+    if (total_debito != total_credito) {
+        printf("\n[ERRO] Lancamento desbalanceado!\n");
+        printf("Total Debitos : R$ %.2f\n", total_debito / 100.0);
+        printf("Total Creditos: R$ %.2f\n", total_credito / 100.0);
+
+        long long diferenca = (long long) total_debito - (long long) total_credito;
+        printf("Diferenca     : R$ %.2f\n", diferenca / 100.0);
+        return 0;
+    }
+    return 1;
+}
+
+
 void Atualizar_Saldos_Lancamento(Conta *contas, int quantidade_contas, const Partida *partidas,
                                  int quantidade_partidas) {
     for (int indice = 0; indice < quantidade_partidas; indice++) {
@@ -130,40 +184,16 @@ void Atualizar_Saldos_Lancamento(Conta *contas, int quantidade_contas, const Par
 
         if (categoria_raiz == '1' || categoria_raiz == '4') {
             if (partidas[indice].tipo == DEBITO)
-                conta_encontrada->valor += (partidas[indice].valor_centavos / 100.0);
+                conta_encontrada->valor_centavos += partidas[indice].valor_centavos;
             else
-                conta_encontrada->valor -= (partidas[indice].valor_centavos / 100.0);
+                conta_encontrada->valor_centavos -= partidas[indice].valor_centavos;
         } else {
             if (partidas[indice].tipo == CREDITO)
-                conta_encontrada->valor += (partidas[indice].valor_centavos / 100.0);
+                conta_encontrada->valor_centavos += partidas[indice].valor_centavos;
             else
-                conta_encontrada->valor -= (partidas[indice].valor_centavos / 100.0);
+                conta_encontrada->valor_centavos -= partidas[indice].valor_centavos;
         }
     }
-}
-
-
-long long Negativo(long long numero) {
-    return -numero;
-}
-
-
-double Calcular_Saldo(const Conta *conta) {
-    if (conta == NULL) return 0.0;
-
-    long long valor_centavos = (long long) (conta->valor * 100.0 + (conta->valor >= 0 ? 0.5 : -0.5));
-
-    if (conta->codigo_hierarquico != NULL && conta->codigo_hierarquico[0] == '4') {
-        valor_centavos = Negativo(valor_centavos);
-    }
-
-    double total = (double) valor_centavos / 100.0;
-
-    for (int indice = 0; indice < conta->quantidade_filhas; indice++) {
-        total += Calcular_Saldo(conta->contas_filhas[indice]);
-    }
-
-    return total;
 }
 
 
@@ -173,8 +203,9 @@ void Exibir_Contas_Hierarquia(const Conta *conta, int nivel_hierarquia) {
     for (int indice = 0; indice < nivel_hierarquia; indice++) {
         printf("   ");
     }
-    double saldo_total = Calcular_Saldo(conta);
-    printf("%s - %s: %.2f\n", conta->codigo_hierarquico, conta->nome, saldo_total);
+
+    long long saldo_centavos = Calcular_Saldo_Centavos(conta);
+    printf("%s - %s: R$ %.2f\n", conta->codigo_hierarquico, conta->nome, saldo_centavos / 100.0);
 
     for (int indice = 0; indice < conta->quantidade_filhas; indice++) {
         Exibir_Contas_Hierarquia(conta->contas_filhas[indice], nivel_hierarquia + 1);
@@ -182,18 +213,144 @@ void Exibir_Contas_Hierarquia(const Conta *conta, int nivel_hierarquia) {
 }
 
 
+Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo) {
+    Conta *nova_conta = (Conta *) malloc(sizeof(Conta));
+    if (nova_conta == NULL) return NULL;
+
+    nova_conta->valor_centavos = 0;
+    nova_conta->contas_filhas = NULL;
+    nova_conta->tipo = tipo;
+    nova_conta->quantidade_filhas = 0;
+    nova_conta->capacidade = 0;
+    nova_conta->nome = strdup(nome);
+    nova_conta->codigo_hierarquico = strdup(codigo_hierarquico);
+
+    return nova_conta;
+}
+
+
+void Adicionar_Conta_Filha(Conta *pai, Conta *filha) {
+    if (pai == NULL || filha == NULL) return;
+
+    if (pai->quantidade_filhas == pai->capacidade) {
+        int capacidade_nova = (pai->capacidade == 0) ? 2 : pai->capacidade * 2;
+        Conta **ponteiro_temporario = (Conta **) realloc(pai->contas_filhas, capacidade_nova * sizeof(Conta *));
+        if (ponteiro_temporario == NULL) return;
+        pai->contas_filhas = ponteiro_temporario;
+        pai->capacidade = capacidade_nova;
+    }
+    pai->contas_filhas[pai->quantidade_filhas] = filha;
+    pai->quantidade_filhas++;
+}
+
+
+void Criar_Conta(Conta *contas, int quantidade_contas) {
+    int opcao_selecionada = CONTINUAR;
+    while (opcao_selecionada != SAIR) {
+        Limpar_Tela();
+        printf("================ CRIACAO DE CONTAS ================\n\n");
+        printf("Categorias Principais:\n");
+        printf("[1] Ativo\n");
+        printf("[2] Passivo\n");
+        printf("[3] Receita\n");
+        printf("[4] Despesa\n");
+        printf("[5] Patrimonio Liquido\n\n");
+        printf("[0] Voltar para o menu principal\n\n");
+        printf("Opcao: ");
+
+        if (scanf("%d", &opcao_selecionada) != 1) {
+            Limpar_Buffer();
+            continue;
+        }
+        Limpar_Buffer();
+
+        if (opcao_selecionada == 0) return;
+
+        if (opcao_selecionada >= 1 && opcao_selecionada <= quantidade_contas) {
+            Conta *raiz = &contas[opcao_selecionada - 1];
+
+            Limpar_Tela();
+            printf("--- Criar nova subconta em '%s (%s)' ---\n\n", raiz->nome, raiz->codigo_hierarquico);
+
+            char codigo_subconta[64];
+            printf("Informe o codigo hierarquico completo (ex: %s.1 ou %s.1.1): ",
+                   raiz->codigo_hierarquico, raiz->codigo_hierarquico);
+            scanf(" %63s", codigo_subconta);
+            Limpar_Buffer();
+
+            if (codigo_subconta[0] - '0' != opcao_selecionada) {
+                printf("\n[ERRO] O codigo deve comecar com %d para a categoria '%s'.\n",
+                       opcao_selecionada, raiz->nome);
+                Esperar(2.5);
+                continue;
+            }
+
+            if (Buscar_Conta(contas, quantidade_contas, codigo_subconta) != NULL) {
+                printf("\n[ERRO] A conta com o codigo '%s' ja existe!\n", codigo_subconta);
+                Esperar(2.5);
+                continue;
+            }
+
+            char codigo_pai[64];
+            strcpy(codigo_pai, codigo_subconta);
+            char *ultimo_ponto = strrchr(codigo_pai, '.');
+
+            if (ultimo_ponto == NULL) {
+                printf("\n[ERRO] Formato invalido! Use pontos para hierarquia (ex: %d.1).\n", opcao_selecionada);
+                Esperar(2.5);
+                continue;
+            }
+            *ultimo_ponto = '\0';
+
+            Conta *pai = Buscar_Conta(contas, quantidade_contas, codigo_pai);
+            if (pai == NULL) {
+                printf("\n[ERRO] O pai '%s' nao existe! Crie-o primeiro.\n", codigo_pai);
+                Esperar(2.5);
+                continue;
+            }
+
+            char nome_subconta[100];
+            printf("Informe o nome da nova conta: ");
+            scanf(" %[^\n]", nome_subconta);
+            Limpar_Buffer();
+
+            int opcao_tipo_conta;
+            printf("\nQual o tipo da conta?\n");
+            printf("[1] Sem Valor (Apenas agrupa subcontas)\n");
+            printf("[2] Com Valor (Recebe lancamentos diretos)\n");
+            printf("Escolha: ");
+            scanf("%d", &opcao_tipo_conta);
+            Limpar_Buffer();
+
+            while (opcao_tipo_conta < 1 || opcao_tipo_conta > 2) {
+                printf("Opcao invalida! Digite 1 ou 2: ");
+                scanf("%d", &opcao_tipo_conta);
+                Limpar_Buffer();
+            }
+
+            Tipo_Conta tipo_conta = (opcao_tipo_conta == 2) ? COM_VALOR : SEM_VALOR;
+
+            Conta *nova_conta = Alocar_Conta(codigo_subconta, nome_subconta, tipo_conta);
+            if (nova_conta != NULL) {
+                Adicionar_Conta_Filha(pai, nova_conta);
+                printf("\n[SUCESSO] Conta '%s - %s' adicionada sob o pai '%s'!\n",
+                       nova_conta->codigo_hierarquico, nova_conta->nome, pai->nome);
+            } else {
+                printf("\n[ERRO] Falha ao alocar memoria.\n");
+            }
+            Esperar(2.0);
+        } else {
+            printf("\nOpcao invalida!\n");
+            Esperar(1.5);
+        }
+    }
+}
 
 
 int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade, const char *data_hora,
                       const char *descricao, Partida *partidas, int quantidade_partidas) {
     if (*quantidade == *capacidade) {
-        int nova_capacidade;
-        if (*capacidade == 0) {
-            nova_capacidade = 4;
-        } else {
-            nova_capacidade = (*capacidade) * 2;
-        }
-
+        int nova_capacidade = (*capacidade == 0) ? 4 : (*capacidade) * 2;
         Lancamento *ponteiro_temporario = (Lancamento *) realloc(*lancamentos, nova_capacidade * sizeof(Lancamento));
         if (ponteiro_temporario == NULL) return 0;
         *lancamentos = ponteiro_temporario;
@@ -210,6 +367,7 @@ int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade
 
     return 1;
 }
+
 
 void Listar_Lancamentos(const Lancamento *lancamentos, int quantidade) {
     Limpar_Tela();
@@ -235,7 +393,7 @@ void Listar_Lancamentos(const Lancamento *lancamentos, int quantidade) {
     printf("\nDigite [0] e pressione Enter para voltar: ");
     int voltar = 1;
     while (voltar != 0) {
-        scanf("%d", &voltar);
+        if (scanf("%d", &voltar) != 1) voltar = 0;
         Limpar_Buffer();
     }
 }
@@ -244,12 +402,10 @@ void Listar_Lancamentos(const Lancamento *lancamentos, int quantidade) {
 int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_destino) {
     char codigo_conta[64];
     printf("Codigo da conta [0 para cancelar]: ");
-    scanf(" %s", codigo_conta);
+    scanf(" %63s", codigo_conta);
     Limpar_Buffer();
 
-    if (strcmp(codigo_conta, "0") == 0) {
-        return 0;
-    }
+    if (strcmp(codigo_conta, "0") == 0) return 0;
 
     Conta *conta_encontrada = Buscar_Conta(contas, quantidade_contas, codigo_conta);
     if (conta_encontrada == NULL) {
@@ -273,25 +429,14 @@ int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_desti
         Limpar_Buffer();
     }
 
-    double valor_digitado;
-    printf("Valor (R$): ");
-    scanf("%lf", &valor_digitado);
-    Limpar_Buffer();
-
-    while (valor_digitado <= 0) {
-        printf("O valor deve ser maior que zero: ");
-        scanf("%lf", &valor_digitado);
-        Limpar_Buffer();
+    unsigned long long centavos = 0;
+    while (!Ler_Valor_Centavos(&centavos) || centavos == 0) {
+        printf("Valor invalido! O valor deve ser maior que zero.\n");
     }
 
     strcpy(partida_destino->codigo_conta, codigo_conta);
-    partida_destino->valor_centavos = (unsigned long long) (valor_digitado * 100.0 + 0.5);
-
-    if (opcao_tipo_partida == 1) {
-        partida_destino->tipo = DEBITO;
-    } else {
-        partida_destino->tipo = CREDITO;
-    }
+    partida_destino->valor_centavos = centavos;
+    partida_destino->tipo = (opcao_tipo_partida == 1) ? DEBITO : CREDITO;
 
     return 1;
 }
@@ -307,12 +452,7 @@ Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_
         printf("\n--- Partida %d ---\n", quantidade_partidas + 1);
 
         if (quantidade_partidas == capacidade_partidas) {
-            if (capacidade_partidas == 0) {
-                capacidade_partidas = 2;
-            } else {
-                capacidade_partidas = capacidade_partidas * 2;
-            }
-
+            capacidade_partidas = (capacidade_partidas == 0) ? 2 : capacidade_partidas * 2;
             Partida *ponteiro_temporario = (Partida *) realloc(partidas_temporarias,
                                                                capacidade_partidas * sizeof(Partida));
             if (ponteiro_temporario == NULL) {
@@ -330,7 +470,7 @@ Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_
         if (resultado_leitura == 1) {
             quantidade_partidas++;
             if (quantidade_partidas >= 2) {
-                printf("\nDeseja adicionar outra partida? 1 para Sim | 0 para Nao: ");
+                printf("\nDeseja adicionar outra partida? (1 para Sim | 0 para Nao): ");
                 scanf("%d", &adicionar_mais);
                 Limpar_Buffer();
             }
@@ -341,7 +481,7 @@ Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_
             return NULL;
         } else {
             int tentar_novamente = 1;
-            printf("\nDeseja tentar digitar esta partida novamente? 1 para Sim | 0 para Nao: ");
+            printf("\nDeseja tentar digitar esta partida novamente? (1 para Sim | 0 para Nao): ");
             scanf("%d", &tentar_novamente);
             Limpar_Buffer();
 
@@ -357,327 +497,124 @@ Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_
     return partidas_temporarias;
 }
 
-Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo) {
-    Conta *nova_conta = (Conta *) malloc(sizeof(Conta));
-    if (nova_conta == NULL) return NULL;
-
-    nova_conta->valor = 0.0;
-    nova_conta->contas_filhas = NULL;
-    nova_conta->tipo = tipo;
-    nova_conta->quantidade_filhas = 0;
-    nova_conta->capacidade = 0;
-    nova_conta->nome = strdup(nome);
-    nova_conta->codigo_hierarquico = strdup(codigo_hierarquico);
-
-    return nova_conta;
-}
-
-void Adicionar_Conta_Filha(Conta *pai, Conta *filha) {
-    if (pai == NULL || filha == NULL) return;
-
-    if (pai->quantidade_filhas == pai->capacidade) {
-        int capacidade_nova;
-        if (pai->capacidade == 0) {
-            capacidade_nova = 2;
-        } else {
-            capacidade_nova = pai->capacidade * 2;
-        }
-
-        Conta **ponteiro_temporario = (Conta **) realloc(pai->contas_filhas, capacidade_nova * sizeof(Conta *));
-        if (ponteiro_temporario == NULL) return;
-        pai->contas_filhas = ponteiro_temporario;
-        pai->capacidade = capacidade_nova;
-    }
-    pai->contas_filhas[pai->quantidade_filhas] = filha;
-    pai->quantidade_filhas++;
-}
-
-
-void Criar_Conta(Conta *contas, int quantidade_contas) {
-    printf("\nPrepare-se para criar a(s) sua(s) conta(s)!\n\n");
-    int opcao_selecionada = CONTINUAR;
-    while (opcao_selecionada != SAIR) {
-        Limpar_Tela();
-        printf("Entrando na criacao de contas...");
-        Esperar(1.5);
-        Limpar_Tela();
-
-        printf("Principais contas:\n");
-        printf("[1] Ativo\n");
-        printf("[2] Passivo\n");
-        printf("[3] Receita\n");
-        printf("[4] Despesa\n");
-        printf("[5] Patrimonio liquido\n");
-        printf("\n");
-        printf("[0] para voltar para o menu\n\n");
-
-        scanf("%d", &opcao_selecionada);
-        Limpar_Buffer();
-
-        if (opcao_selecionada == 0) {
-            Limpar_Tela();
-            printf("Voltando...");
-            Esperar(1.5);
-            return;
-        }
-
-        if (opcao_selecionada >= 1 && opcao_selecionada <= quantidade_contas) {
-            printf("\nOpcao selecionada: %s \n", contas[opcao_selecionada - 1].nome);
-            Esperar(1.0);
-
-            printf("\n--- Criar nova subconta em '%s' ---\n", contas[opcao_selecionada - 1].nome);
-
-            char codigo_sugerido[64];
-            snprintf(codigo_sugerido, sizeof(codigo_sugerido), "%s.%d",
-                     contas[opcao_selecionada - 1].codigo_hierarquico,
-                     contas[opcao_selecionada - 1].quantidade_filhas + 1);
-
-            char codigo_subconta[64];
-            printf("Informe o codigo hierarquico (sugerido: %s): ", codigo_sugerido);
-            scanf(" %s", codigo_subconta);
-            Limpar_Buffer();
-
-            if (codigo_subconta[0] - '0' != opcao_selecionada) {
-                printf("\nO codigo deve comecar com %d para a categoria '%s'.\n", opcao_selecionada,
-                       contas[opcao_selecionada - 1].nome);
-                Esperar(3.0);
-                continue;
-            }
-
-            if (Buscar_Conta(contas, quantidade_contas, codigo_subconta) != NULL) {
-                printf("\nA conta com o codigo '%s' ja existe! Operacao cancelada.\n", codigo_subconta);
-                Esperar(3.0);
-                continue;
-            }
-
-            char codigo_pai[64];
-            strcpy(codigo_pai, codigo_subconta);
-
-            char *ultimo_ponto = strrchr(codigo_pai, '.');
-            if (ultimo_ponto == NULL) {
-                printf("\nFormato invalido! Use pontos para hierarquia (ex: %d.1).\n", opcao_selecionada);
-                Esperar(3.0);
-                continue;
-            }
-
-            *ultimo_ponto = '\0';
-
-            Conta *pai = Buscar_Conta(contas, quantidade_contas, codigo_pai);
-            if (pai == NULL) {
-                printf("\nO codigo pai '%s' nao existe! Crie-o primeiro para depois criar a filha.\n",
-                       codigo_pai);
-                Esperar(3.0);
-                continue;
-            }
-
-            const char *texto_sufixo = strrchr(codigo_subconta, '.') + 1;
-            int sufixo = atoi(texto_sufixo);
-            int sufixo_esperado = pai->quantidade_filhas + 1;
-
-            if (sufixo <= 0 || sufixo > sufixo_esperado) {
-                printf("\nO final do codigo ('%s') eh invalido!\n", texto_sufixo);
-                printf("Para a conta pai '%s', o proximo numero sequencial deve ser '%d'.\n",
-                       pai->codigo_hierarquico, sufixo_esperado);
-                Esperar(3.5);
-                continue;
-            }
-
-            char nome_subconta[100];
-            printf("Informe o nome da nova conta: ");
-            scanf(" %[^\n]", nome_subconta);
-            Limpar_Buffer();
-
-            int opcao_tipo_conta;
-            printf(
-                "Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
-            scanf("%d", &opcao_tipo_conta);
-            Limpar_Buffer();
-
-            while (opcao_tipo_conta < 1 || opcao_tipo_conta > 2) {
-                printf("\nEntrada invalida para o tipo de conta\n");
-                printf("\nTente novamente...\n\n");
-                Esperar(2.0);
-
-                printf(
-                    "Qual o tipo da conta?\n[1] Sem Valor (Apenas agrupa subcontas)\n[2] Com Valor (Recebe valores/lancamentos)\nEscolha: ");
-                scanf("%d", &opcao_tipo_conta);
-                Limpar_Buffer();
-            }
-
-            Tipo_Conta tipo_conta;
-            if (opcao_tipo_conta == 2) {
-                tipo_conta = COM_VALOR;
-            } else {
-                tipo_conta = SEM_VALOR;
-            }
-
-            Conta *nova_conta = Alocar_Conta(codigo_subconta, nome_subconta, tipo_conta);
-            if (nova_conta != NULL) {
-                Adicionar_Conta_Filha(pai, nova_conta);
-                printf("\nConta '%s - %s' adicionada com sucesso sob o pai '%s'!\n",
-                       nova_conta->codigo_hierarquico, nova_conta->nome, pai->nome);
-            } else {
-                printf("\nFalha ao alocar memoria para a nova conta!\n");
-            }
-
-            Esperar(2.0);
-        } else {
-            printf(
-                "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
-            Esperar(1.5);
-        }
-    }
-}
-
 
 void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **lancamentos, int *quantidade,
-                            int *capacidade) {
-    int opcao_selecionada = CONTINUAR;
-    while (opcao_selecionada != SAIR) {
-        Limpar_Tela();
-        printf("Entrando em registro de lancamento...");
-        Esperar(1.5);
-        Limpar_Tela();
+                           int *capacidade) {
+    Limpar_Tela();
+    printf("================ REGISTRO DE LANCAMENTO ================\n\n");
 
-        printf("\nEm qual conta quer fazer o seu lancamento?\n\n");
-        printf("[1] Ativo\n");
-        printf("[2] Passivo\n");
-        printf("[3] Receita\n");
-        printf("[4] Despesa\n");
-        printf("[5] Patrimonio liquido\n");
-        printf("\n");
-        printf("[0] para voltar para o menu\n\n");
+    char data_hora[20];
+    Obter_Data_Hora_Atual(data_hora, sizeof(data_hora));
+    printf("Data e Horario: %s\n\n", data_hora);
 
-        scanf("%d", &opcao_selecionada);
+    char descricao[100];
+    printf("Informe a descricao do lancamento [0 para cancelar]: ");
+    if (scanf(" %[^\n]", descricao) != 1) {
         Limpar_Buffer();
-
-        if (opcao_selecionada == 0) {
-            Limpar_Tela();
-            printf("Voltando...");
-            Esperar(1.5);
-            return;
-        }
-
-        if (opcao_selecionada >= 1 && opcao_selecionada <= 5 && opcao_selecionada <= quantidade_contas) {
-            Limpar_Tela();
-            printf("\nOpcao selecionada: %s \n", contas[opcao_selecionada - 1].nome);
-            Esperar(1.0);
-
-            Limpar_Tela();
-            printf("================ REGISTRO DE LANCAMENTO ================\n\n");
-
-            char data_hora[20];
-            Obter_Data_Hora_Atual(data_hora, sizeof(data_hora));
-
-            printf("Data e Horario do Registro: %s\n\n", data_hora);
-
-            char descricao[100];
-            printf("Informe a descricao [0 caso queira cancelar]: ");
-            scanf(" %[^\n]", descricao);
-            Limpar_Buffer();
-
-            if (strcmp(descricao, "0") == 0) continue;
-
-            int quantidade_partidas = 0;
-            Partida *partidas_temporarias = Coletar_Partidas(contas, quantidade_contas,
-                                                             &quantidade_partidas);
-            if (partidas_temporarias == NULL || quantidade_partidas == 0) continue;
-
-            if (!Regra_Ouro(partidas_temporarias, quantidade_partidas)) {
-                printf("\nLancamento desbalanceado! A soma dos debitos difere dos creditos.\n");
-                printf("Operacao cancelada.\n");
-                free(partidas_temporarias);
-                Esperar(3.0);
-                continue;
-            }
-
-            if (Salvar_Lancamento(lancamentos, quantidade, capacidade, data_hora, descricao, partidas_temporarias,
-                                  quantidade_partidas)) {
-                Atualizar_Saldos_Lancamento(contas, quantidade_contas, partidas_temporarias, quantidade_partidas);
-                printf("\nLancamento registrado com sucesso em %s!\n", data_hora);
-            } else {
-                printf("\nFalha de memoria ao guardar o lancamento.\n");
-                free(partidas_temporarias);
-            }
-
-            Esperar(2.0);
-        } else {
-            printf(
-                "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
-            Esperar(1.5);
-        }
+        return;
     }
+    Limpar_Buffer();
+
+    if (strcmp(descricao, "0") == 0) {
+        printf("\nOperacao cancelada. Voltando...\n");
+        Esperar(1.0);
+        return;
+    }
+
+    int quantidade_partidas = 0;
+    Partida *partidas_temporarias = Coletar_Partidas(contas, quantidade_contas, &quantidade_partidas);
+
+    if (partidas_temporarias == NULL || quantidade_partidas == 0) {
+        printf("\nNenhuma partida registrada. Lancamento cancelado.\n");
+        Esperar(2.0);
+        return;
+    }
+
+    if (!Regra_Ouro(partidas_temporarias, quantidade_partidas)) {
+        printf("\nOperacao cancelada por violacao da Regra de Ouro.\n");
+        free(partidas_temporarias);
+        Esperar(3.0);
+        return;
+    }
+
+    if (Salvar_Lancamento(lancamentos, quantidade, capacidade, data_hora, descricao, partidas_temporarias,
+                          quantidade_partidas)) {
+        Atualizar_Saldos_Lancamento(contas, quantidade_contas, partidas_temporarias, quantidade_partidas);
+        printf("\nLancamento registrado com sucesso em %s!\n", data_hora);
+    } else {
+        printf("\nFalha de memoria ao guardar o lancamento.\n");
+        free(partidas_temporarias);
+    }
+
+    Esperar(2.0);
 }
+
 
 void Exibir_Saldo(Conta *contas, int quantidade_contas) {
     int opcao_selecionada = CONTINUAR;
     while (opcao_selecionada != SAIR) {
         Limpar_Tela();
-        printf("Entrando em Exibir saldo...");
-        Esperar(1.5);
-        Limpar_Tela();
-
-        printf("\nQuer ver o saldo de qual conta?\n\n");
+        printf("================ CONSULTA DE SALDOS ================\n\n");
         printf("[1] Ativo\n");
         printf("[2] Passivo\n");
         printf("[3] Receita\n");
         printf("[4] Despesa\n");
-        printf("[5] Patrimonio liquido\n");
-        printf("[6] Saldo Geral\n");
-        printf("\n");
-        printf("[0] para voltar para o menu\n\n");
+        printf("[5] Patrimonio Liquido\n");
+        printf("[6] Buscar Conta por Codigo Especifico (ex: 1.1.1)\n");
+        printf("[7] Saldo Geral de Todas as Categorias\n\n");
+        printf("[0] Voltar para o menu principal\n\n");
+        printf("Opcao: ");
 
-        scanf("%d", &opcao_selecionada);
+        if (scanf("%d", &opcao_selecionada) != 1) {
+            Limpar_Buffer();
+            continue;
+        }
         Limpar_Buffer();
 
-        if (opcao_selecionada == 0) {
-            Limpar_Tela();
-            printf("Voltando...");
-            Esperar(1.5);
-            return;
-        }
+        if (opcao_selecionada == 0) return;
 
-        if (opcao_selecionada >= 1 && opcao_selecionada <= quantidade_contas) {
+        if (opcao_selecionada >= 1 && opcao_selecionada <= 5) {
             Limpar_Tela();
-            printf("\nOpcao selecionada: %s \n\n", contas[opcao_selecionada - 1].nome);
-            printf("================ SALDOS ================\n\n");
-
+            printf("================ SALDO: %s ================\n\n", contas[opcao_selecionada - 1].nome);
             Exibir_Contas_Hierarquia(&contas[opcao_selecionada - 1], 0);
-
-            int opcao_voltar = CONTINUAR;
-            printf("\n========================================\n");
-            printf("Digite [0] e pressione Enter para voltar: ");
-
-            while (opcao_voltar != SAIR) {
-                scanf("%d", &opcao_voltar);
-                Limpar_Buffer();
-            }
         } else if (opcao_selecionada == 6) {
             Limpar_Tela();
-            printf("\nOpcao selecionada: TODAS AS CONTAS\n\n");
-            printf("================ SALDOS ================\n\n");
+            char codigo_busca[64];
+            printf("Digite o codigo hierarquico da conta: ");
+            scanf(" %63s", codigo_busca);
+            Limpar_Buffer();
 
-            double saldo_geral = 0.0;
+            Conta *encontrada = Buscar_Conta(contas, quantidade_contas, codigo_busca);
+            if (encontrada != NULL) {
+                printf("\n================ SALDO ENCONTRADO ================\n\n");
+                Exibir_Contas_Hierarquia(encontrada, 0);
+            } else {
+                printf("\nConta com o codigo '%s' nao encontrada!\n", codigo_busca);
+            }
+        } else if (opcao_selecionada == 7) {
+            Limpar_Tela();
+            printf("================ SALDO GERAL DE CONTAS ================\n\n");
+
+            long long saldo_geral_centavos = 0;
             for (int i = 0; i < quantidade_contas; i++) {
                 Exibir_Contas_Hierarquia(&contas[i], 0);
-                saldo_geral += Calcular_Saldo(&contas[i]);
+                saldo_geral_centavos += Calcular_Saldo_Centavos(&contas[i]);
             }
 
             printf("\n========================================\n");
-            printf("SALDO GERAL: R$ %.2f\n", saldo_geral);
+            printf("SALDO GERAL ACUMULADO: R$ %.2f\n", saldo_geral_centavos / 100.0);
             printf("========================================\n");
-
-            int opcao_voltar = CONTINUAR;
-            printf("Digite [0] e pressione Enter para voltar: ");
-
-            while (opcao_voltar != SAIR) {
-                scanf("%d", &opcao_voltar);
-                Limpar_Buffer();
-            }
         } else {
-            printf(
-                "Digito da entrada invalido, se pretende retomar, digite adequadamente, ou se deseja voltar para o menu, digite [0]\n\n");
+            printf("\nOpcao invalida!\n");
             Esperar(1.5);
+            continue;
+        }
+
+        printf("\nDigite [0] e pressione Enter para voltar: ");
+        int opcao_voltar = 1;
+        while (opcao_voltar != 0) {
+            if (scanf("%d", &opcao_voltar) != 1) opcao_voltar = 0;
+            Limpar_Buffer();
         }
     }
 }
@@ -699,6 +636,7 @@ void Liberar_Contas(Conta *conta, int eh_conta_raiz) {
     }
 }
 
+
 void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade) {
     if (lancamentos == NULL) return;
     for (int indice = 0; indice < quantidade; indice++) {
@@ -710,15 +648,20 @@ void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade) {
 
 
 int Menu(Conta *contas, Lancamento **lancamentos, int *quantidade, int *capacidade) {
-    printf("--------------------- MENU ---------------------\n");
+    Limpar_Tela();
+    printf("--------------------- MENU MINUS ---------------------\n");
     printf("[1] Criar contas\n");
     printf("[2] Registrar lancamentos\n");
-    printf("[3] Listar lancamentos\n"); 
+    printf("[3] Listar lancamentos\n");
     printf("[4] Exibir saldo\n\n");
-    printf("[0] Desligar o MINUS\n");
+    printf("[0] Desligar o MINUS\n\n");
+    printf("Opcao: ");
 
     char opcao_menu;
-    scanf(" %c", &opcao_menu);
+    if (scanf(" %c", &opcao_menu) != 1) {
+        Limpar_Buffer();
+        return CONTINUAR;
+    }
     Limpar_Buffer();
 
     if (opcao_menu == '1') {
@@ -731,24 +674,23 @@ int Menu(Conta *contas, Lancamento **lancamentos, int *quantidade, int *capacida
         Exibir_Saldo(contas, 5);
     } else if (opcao_menu == '0') {
         printf("\nSaindo...\n");
-        Esperar(1.5);
+        Esperar(1.0);
         return SAIR;
     } else {
-        printf("Digito invalido, por favor selecione uma das opcoes acima");
-        Esperar(3);
+        printf("Digito invalido! Por favor selecione uma das opcoes acima.\n");
+        Esperar(2.0);
     }
-    Limpar_Tela();
     return CONTINUAR;
 }
 
 
 int main() {
     Conta contas_principais[5] = {
-        {0.0, NULL, SEM_VALOR, 0, 0, "Ativo", "1"},
-        {0.0, NULL, SEM_VALOR, 0, 0, "Passivo", "2"},
-        {0.0, NULL, SEM_VALOR, 0, 0, "Receita", "3"},
-        {0.0, NULL, SEM_VALOR, 0, 0, "Despesa", "4"},
-        {0.0, NULL, SEM_VALOR, 0, 0, "Patrimonio liquido", "5"}
+        {0, NULL, SEM_VALOR, 0, 0, "Ativo", "1"},
+        {0, NULL, SEM_VALOR, 0, 0, "Passivo", "2"},
+        {0, NULL, SEM_VALOR, 0, 0, "Receita", "3"},
+        {0, NULL, SEM_VALOR, 0, 0, "Despesa", "4"},
+        {0, NULL, SEM_VALOR, 0, 0, "Patrimonio Liquido", "5"}
     };
 
     Lancamento *todos_lancamentos = NULL;
