@@ -54,4 +54,6 @@ dkms.conf
 # debug information files
 *.dwo
 
+# Arquivos das IDE
 *.idea
+*.vscode
