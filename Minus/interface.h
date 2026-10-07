@@ -1,6 +1,8 @@
 #ifndef INTERFACE_H
 #define INTERFACE_H
 
+#include <stddef.h>
+
 #include "tipos.h"
 
 void Limpar_Buffer();
