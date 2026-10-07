@@ -1,9 +1,10 @@
+#include <stddef.h>
+
 #include "tipos.h"
 #include "contas.h"
 #include "lancamentos.h"
 #include "interface.h"
 
-#include <stdio.h>
 
 int main() {
     Conta contas_principais[5] = {

@@ -1,14 +1,16 @@
-#include "contas.h"
-
-#include "interface.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "contas.h"
+#include "interface.h"
+
+
+static long long Calcular_Saldo_Centavos(const Conta *conta);
 static Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo);
 static void Adicionar_Conta_Filha(Conta *pai, Conta *filha);
 static void Exibir_Contas_Hierarquia(const Conta *conta, int nivel_hierarquia);
+
 
 void Criar_Conta(Conta *contas, int quantidade_contas) {
     int opcao_selecionada = CONTINUAR;
@@ -156,7 +158,7 @@ Conta *Buscar_Conta(Conta *contas, int quantidade_contas, const char *codigo_hie
 }
 
 
-long long Calcular_Saldo_Centavos(const Conta *conta) {
+static long long Calcular_Saldo_Centavos(const Conta *conta) {
     if (conta == NULL) return 0;
 
     long long total = conta->valor_centavos;

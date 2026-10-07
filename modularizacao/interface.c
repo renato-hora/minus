@@ -8,6 +8,7 @@
 #include "lancamentos.h"
 #include "tipos.h"
 
+
 void Limpar_Buffer() {
     int c;
     while ((c = getchar()) != '\n' && c != EOF) {

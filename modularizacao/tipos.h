@@ -1,10 +1,6 @@
 #ifndef TIPOS_H
 #define TIPOS_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
 
 typedef enum { SAIR, CONTINUAR } Estado_Programa;
 

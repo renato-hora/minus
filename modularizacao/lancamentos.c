@@ -1,18 +1,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "lancamentos.h"
 #include "contas.h"
 #include "interface.h"
 #include "tipos.h"
 
+
 static int Regra_Ouro(const Partida *partidas, int quantidade_partidas);
 static int Salvar_Lancamento(Lancamento **lancamentos, int *quantidade, int *capacidade, const char *data_hora,
                       const char *descricao, Partida *partidas, int quantidade_partidas);
 static int Ler_Uma_Partida(Conta *contas, int quantidade_contas, Partida *partida_destino);
 static Partida *Coletar_Partidas(Conta *contas, int quantidade_contas, int *quantidade_final);
+
 
 static int Regra_Ouro(const Partida *partidas, int quantidade_partidas) {
     unsigned long long total_debito = 0;
@@ -250,4 +251,3 @@ void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade) {
     }
     free(lancamentos);
 }
-
