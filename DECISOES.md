@@ -63,35 +63,35 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 * **Complexidade Espacial:** $\mathcal{O}(1)$ — utiliza apenas o buffer de entrada padrão (`stdin`).
 
 ---
+## 3. Resumo de Complexidade das Estruturas
 
-## 3. Tabela Resumo de Complexidade das Estruturas
-
-| Estrutura de Dados | Operação Principal | Complexidade Temporal | Complexidade Espacial |
-| :--- | :--- | :---: | :---: |
-| **Árvore N-ária (`Conta`)** | Pesquisa de Nó por Código | $\mathcal{O}(N)$ | $\mathcal{O}(1)$ |
-| | Percurso e Agregação de Saldos | $\mathcal{O}(K)$ | $\mathcal{O}(H)$ *(pilha de recursão)* |
-| **Pilha Explícita (`Conta**`)** | Operações Push / Pop | $\mathcal{O}(1)$ | $\mathcal{O}(D)$ *(memória heap)* |
-| **Vetor Dinâmico (`Lancamento`)** | Inserção ao Fim | $\mathcal{O}(1)$ *amortizado* | $\mathcal{O}(1)$ |
-| | Leitura Completa de Partidas | $\mathcal{O}(M \times P)$ | $\mathcal{O}(1)$ |
-| **Rotinas de Interface (`limpar/esperar`)** | Limpeza e Pausa de Ecrã | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+* **Árvore N-ária (`Conta`):**
+  * **Pesquisa de Nó por Código (`Buscar_Conta`):** Complexidade temporal $\mathcal{O}(N)$ e espacial $\mathcal{O}(1)$.
+  * **Percurso e Agregação de Saldos (`Calcular_Saldo_Centavos`):** Complexidade temporal $\mathcal{O}(V)$ e espacial auxiliar $\mathcal{O}(H)$ *(pilha de recursão)*.
+* **Pilha Explícita (`Conta**`):**
+  * **Operações Push / Pop:** Complexidade temporal $\mathcal{O}(1)$ e espacial auxiliar $\mathcal{O}(D)$ *(memória heap)*.
+* **Vetor Dinâmico (`Lancamento`):**
+  * **Inserção ao Fim:** Complexidade temporal $\mathcal{O}(1)$ *amortizado* e espacial $\mathcal{O}(1)$.
+  * **Leitura Completa de Partidas:** Complexidade temporal $\mathcal{O}(M \times P)$ e espacial $\mathcal{O}(1)$.
+* **Buffer Monetário (`char[64]`):**
+  * **Parsing de Valor Monetário (`Ler_Valor_Centavos`):** Complexidade temporal $\mathcal{O}(1)$ e espacial $\mathcal{O}(1)$ *(stack)*.
+* **Rotinas de Interface (`limpar/esperar`):**
+  * **Limpeza e Pausa de Ecrã:** Complexidade temporal $\mathcal{O}(1)$ e espacial $\mathcal{O}(1)$.
 | **Organização Modular** | Separação do código em arquivos | Sem impacto | Sem impacto |
 
 *Legenda:*
 * $N$: Número total de contas na árvore.
-* $K$: Número de nós na subárvore consultada ($K \le N$).
+* $V$: Número total de contas na subárvore consultada ($V \le N$).
 * $H$: Altura máxima da árvore.
 * $D$: Profundidade/largura do percurso na pilha.
-* $M$: Total de lançamentos registados.
+* $M$: Total de lançamentos registrados.
 * $P$: Quantidade de partidas por lançamento.
-
-
-
-
-# Sobre a questão da parte da monetária:
+---
+# 4- Parte da monetária:
 
 Estruturas de dados escolhidas:
 -long long e unsigned long, armazenando os valores monetários em centavos;
--buffer de texto temporario(char[64];
+-buffer de texto temporario (char[64]);
 -Conta com ponteiros para Contas-Filhas
 
 Justificativas das escolhas:
