@@ -150,12 +150,11 @@ Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitad
 
 ---
 
-### 4.5. Compilação e Padronização
+### 4.5. Compilação
 * **Makefile:** Usa `gcc` com `-Wall -Wextra`, compila todos os `.c` do diretório (`$(wildcard *.c)`) e é refeito quando qualquer `.c` ou `.h` muda.
     * `make` gera o executável `minus`.
     * `make clean` remove o executável.
-* **Formatação:** O `.clang-format` (baseado no estilo Chromium) fixa indentação de 4 espaços, sem tabs, e chaves na mesma linha.
-* **Por que as flags:** `-Wall -Wextra` ativam avisos que detectam funções sem declaração e `#include` faltando ou desnecessários.
+* **Flags de aviso:** `-Wall -Wextra` ativam avisos adicionais do compilador, como o de função usada sem declaração (por exemplo, quando falta um `#include`).
 
 ---
 
