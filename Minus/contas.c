@@ -7,8 +7,11 @@
 
 
 static long long Calcular_Saldo_Centavos(const Conta *conta);
+
 static Conta *Alocar_Conta(const char *codigo_hierarquico, const char *nome, Tipo_Conta tipo);
+
 static void Adicionar_Conta_Filha(Conta *pai, Conta *filha);
+
 static void Exibir_Contas_Hierarquia(const Conta *conta, int nivel_hierarquia);
 
 

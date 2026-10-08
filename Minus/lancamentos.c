@@ -251,3 +251,4 @@ void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade) {
     }
     free(lancamentos);
 }
+
