@@ -1,6 +1,6 @@
 # Decisões de Estruturas de Dados e Análise de Complexidade (Big-O) — Fase 1
 
-Este documento detalha exclusivamente as estruturas de dados escolhidas para a Fase 1 do sistema, a análise da sua complexidade temporal e espacial em **Big-O Notation ($\mathcal{O}$)**, e a razão do uso das funções, estruturas de dados, etc.
+Este documento detalha exclusivamente as estruturas de dados escolhidas para a Fase 1 do sistema, a análise da sua complexidade temporal e espacial em **Big-O Notation ($\mathcal{O}$)**, e a razão do uso das funções, estruturas de dados, etc., e a organização modular do código-fonte.
 
 ---
 
@@ -74,6 +74,7 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 | **Vetor Dinâmico (`Lancamento`)** | Inserção ao Fim | $\mathcal{O}(1)$ *amortizado* | $\mathcal{O}(1)$ |
 | | Leitura Completa de Partidas | $\mathcal{O}(M \times P)$ | $\mathcal{O}(1)$ |
 | **Rotinas de Interface (`limpar/esperar`)** | Limpeza e Pausa de Ecrã | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+| **Organização Modular** | Separação do código em arquivos | Sem impacto | Sem impacto |
 
 *Legenda:*
 * $N$: Número total de contas na árvore.
@@ -100,3 +101,64 @@ Justificativas das escolhas:
 
 Custo Computacional:
 Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitado a 63 caracteres pelo buffer. As chamadas strchr, strlen e atoll executam em tempo constante na prática.Espaço: $O(1)$ — Alocação fixa de 64 bytes na pilha de execução.Calcular_Saldo_Centavos:Tempo: $O(V)$ — Onde $V$ é o número total de contas na subárvore a partir da conta consultada. A função realiza uma busca em profundidade (DFS), visitando cada nó exatamente uma vez.Espaço (Memória Auxiliary): $O(H)$ — Onde $H$ é a altura máxima da árvore de contas, referente ao espaço utilizado pela pilha de chamadas da recursão. Em estruturas rasas (2 a 4 níveis), o consumo de memória é desprezível.
+
+---
+
+---
+
+## 4. Organização Modular do Projeto
+
+### 4.1. Divisão em Módulos
+* **Aplicação:** Separação do código-fonte em arquivos independentes, cada um com uma responsabilidade única.
+* **Organização em Arquivos:** Cada módulo é composto por um par `.h` (interface pública) e `.c` (implementação). As exceções são `tipos.h`, que contém apenas declarações de tipos, e `main.c`, que não possui cabeçalho.
+
+| Módulo | Responsabilidade | Interface pública (`.h`) |
+| :--- | :--- | :--- |
+| **`tipos.h`** | Tipos compartilhados | `struct Conta`, `struct Partida`, `struct Lancamento` e os enums `Estado_Programa`, `Tipo_Conta`, `Tipo_Partida` |
+| **`contas.c / contas.h`** | Árvore N-ária de contas | `Criar_Conta`, `Buscar_Conta`, `Exibir_Saldo`, `Atualizar_Saldos_Lancamento`, `Liberar_Contas` |
+| **`lancamentos.c / lancamentos.h`** | Histórico de lançamentos e partidas | `Registrar_Lancamentos`, `Listar_Lancamentos`, `Liberar_Lancamentos` |
+| **`interface.c / interface.h`** | Menu e rotinas de entrada e saída | `Menu`, `Limpar_Tela`, `Limpar_Buffer`, `Esperar`, `Ler_Valor_Centavos`, `Obter_Data_Hora_Atual` |
+| **`main.c`** | Ponto de entrada | Cria as cinco contas principais, executa o laço do menu e libera a memória |
+
+---
+
+### 4.2. Dependências entre Módulos
+* **Nos cabeçalhos:** `contas.h`, `lancamentos.h` e `interface.h` incluem apenas `tipos.h` (`interface.h` inclui também `<stddef.h>`, para `size_t`). Os cabeçalhos, portanto, não formam ciclos.
+* **Nas implementações:**
+    * `contas.c` inclui `contas.h` e `interface.h`.
+    * `lancamentos.c` inclui `lancamentos.h`, `contas.h` e `interface.h`.
+    * `interface.c` inclui `interface.h`, `contas.h` e `lancamentos.h`, pois `Menu` aciona os demais módulos.
+    * `main.c` inclui `tipos.h`, `contas.h`, `lancamentos.h` e `interface.h`.
+* **Justificação do Uso:** A dependência mútua entre `interface` e os módulos `contas` e `lancamentos` não gera inclusão circular pois todos os cabeçalhos dependem apenas de `tipos.h`, que fica na base.
+
+---
+
+### 4.3. Interfaces e Encapsulamento
+* **O que faz:** Cada `.h` expõe apenas os protótipos que outros módulos precisam. As funções auxiliares ficam restritas ao `.c` com `static`:
+    * `contas.c`: `Calcular_Saldo_Centavos`, `Alocar_Conta`, `Adicionar_Conta_Filha`, `Exibir_Contas_Hierarquia`.
+    * `lancamentos.c`: `Regra_Ouro`, `Salvar_Lancamento`, `Ler_Uma_Partida`, `Coletar_Partidas`.
+* **motivo do uso:**
+    1. **Include guards (`#ifndef` / `#define` / `#endif`):** Todos os cabeçalhos (`TIPOS_H`, `CONTAS_H`, `LANCAMENTOS_H`, `INTERFACE_H`) os utilizam, permitindo incluir o mesmo arquivo em vários lugares sem erro de redefinição.
+    2. **Encapsulamento:** Os detalhes de implementação ficam escondidos; os demais módulos dependem somente das funções declaradas no `.h`.
+    3. **Estado sem variáveis globais:** `main.c` mantém as contas principais, o vetor de lançamentos, a quantidade e a capacidade, e os repassa por parâmetro ao `Menu` e, a partir dele, aos outros módulos.
+
+---
+
+### 4.4. Justificação da Modularização
+1. **Separação de Responsabilidades:** Cada arquivo trata de um único assunto, o que facilita localizar e corrigir erros.
+2. **Trabalho em Paralelo:** Os integrantes do grupo podem editar módulos diferentes com menos conflitos.
+
+---
+
+### 4.5. Compilação e Padronização
+* **Makefile:** Usa `gcc` com `-Wall -Wextra`, compila todos os `.c` do diretório (`$(wildcard *.c)`) e é refeito quando qualquer `.c` ou `.h` muda.
+    * `make` gera o executável `minus`.
+    * `make clean` remove o executável.
+* **Formatação:** O `.clang-format` (baseado no estilo Chromium) fixa indentação de 4 espaços, sem tabs, e chaves na mesma linha.
+* **Por que as flags:** `-Wall -Wextra` ativam avisos que detectam funções sem declaração e `#include` faltando ou desnecessários.
+
+---
+
+### 4.6. Impacto na Complexidade
+* **Complexidade Temporal:** Sem alteração. A modularização não muda os algoritmos das seções 1 e 2; as chamadas entre módulos são chamadas de função comuns, sem custo assintótico adicional.
+* **Complexidade Espacial:** Sem alteração.
