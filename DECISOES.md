@@ -87,24 +87,7 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 * $M$: Total de lançamentos registrados.
 * $P$: Quantidade de partidas por lançamento.
 ---
-# 4- Parte da monetária:
 
-Estruturas de dados escolhidas:
--long long e unsigned long, armazenando os valores monetários em centavos;
--buffer de texto temporario (char[64]);
--Conta com ponteiros para Contas-Filhas
-
-Justificativas das escolhas:
-- Se usassemos double ou float iria gerar imprecisões quando fossem feitas as operações, por isso decidimos converter os valores para centavos em long long e assim fazer as operações e o uso do unsigned long long é só para quando tiver valores muito altos e não dar overflow
-- Com o buffer temporário, conseguimos utilizar tanto "," quanto "." para representar os valores, como por exemplo 120,00 é igual a 120.00
-- A árvore reflete naturalmente a relação de subordinação entre contas parentes e filhas. A consolidação do saldo de uma conta-pai depende diretamente da soma dos saldos da sua subárvore, tornando a navegação por nós mais direta e intuitiva do que buscas em listas planas.
-
-Custo Computacional:
-Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitado a 63 caracteres pelo buffer. As chamadas strchr, strlen e atoll executam em tempo constante na prática.Espaço: $O(1)$ — Alocação fixa de 64 bytes na pilha de execução.Calcular_Saldo_Centavos:Tempo: $O(V)$ — Onde $V$ é o número total de contas na subárvore a partir da conta consultada. A função realiza uma busca em profundidade (DFS), visitando cada nó exatamente uma vez.Espaço (Memória Auxiliary): $O(H)$ — Onde $H$ é a altura máxima da árvore de contas, referente ao espaço utilizado pela pilha de chamadas da recursão. Em estruturas rasas (2 a 4 níveis), o consumo de memória é desprezível.
-
----
-
----
 
 ## 4. Organização Modular do Projeto
 
@@ -161,3 +144,20 @@ Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitad
 ### 4.6. Impacto na Complexidade
 * **Complexidade Temporal:** Sem alteração. A modularização não muda os algoritmos das seções 1 e 2; as chamadas entre módulos são chamadas de função comuns, sem custo assintótico adicional.
 * **Complexidade Espacial:** Sem alteração.
+
+
+
+# 5- Parte da monetária:
+
+Estruturas de dados escolhidas:
+-long long e unsigned long, armazenando os valores monetários em centavos;
+-buffer de texto temporario (char[64]);
+-Conta com ponteiros para Contas-Filhas
+
+Justificativas das escolhas:
+- Se usassemos double ou float iria gerar imprecisões quando fossem feitas as operações, por isso decidimos converter os valores para centavos em long long e assim fazer as operações e o uso do unsigned long long é só para quando tiver valores muito altos e não dar overflow
+- Com o buffer temporário, conseguimos utilizar tanto "," quanto "." para representar os valores, como por exemplo 120,00 é igual a 120.00
+- A árvore reflete naturalmente a relação de subordinação entre contas parentes e filhas. A consolidação do saldo de uma conta-pai depende diretamente da soma dos saldos da sua subárvore, tornando a navegação por nós mais direta e intuitiva do que buscas em listas planas.
+
+Custo Computacional:
+Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitado a 63 caracteres pelo buffer. As chamadas strchr, strlen e atoll executam em tempo constante na prática.Espaço: $O(1)$ — Alocação fixa de 64 bytes na pilha de execução.Calcular_Saldo_Centavos:Tempo: $O(V)$ — Onde $V$ é o número total de contas na subárvore a partir da conta consultada. A função realiza uma busca em profundidade (DFS), visitando cada nó exatamente uma vez.Espaço (Memória Auxiliary): $O(H)$ — Onde $H$ é a altura máxima da árvore de contas, referente ao espaço utilizado pela pilha de chamadas da recursão. Em estruturas rasas (2 a 4 níveis), o consumo de memória é desprezível.
