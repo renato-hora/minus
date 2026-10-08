@@ -155,7 +155,7 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 
 
 
-# 5- Parte da monetária:
+# 5- Parte da conversão monetária:
 
 Estruturas de dados escolhidas:
 -long long e unsigned long, armazenando os valores monetários em centavos;
