@@ -84,7 +84,9 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 * $P$: Quantidade de partidas por lançamento.
 
 
-Sobre a questão da parte da monetária:
+
+
+# Sobre a questão da parte da monetária:
 
 Estruturas de dados escolhidas: 
 -long long e unsigned long, armazenando os valores monetários em centavos;
