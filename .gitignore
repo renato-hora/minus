@@ -57,3 +57,4 @@ dkms.conf
 # Arquivos das IDE
 *.idea
 *.vscode
+*CMakeLists.txt
