@@ -88,9 +88,9 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 
 # Sobre a questão da parte da monetária:
 
-Estruturas de dados escolhidas: 
+Estruturas de dados escolhidas:
 -long long e unsigned long, armazenando os valores monetários em centavos;
--buffer de texto temporario(char[64]
+-buffer de texto temporario(char[64];
 -Conta com ponteiros para Contas-Filhas
 
 Justificativas das escolhas:
