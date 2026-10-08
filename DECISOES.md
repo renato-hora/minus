@@ -62,6 +62,14 @@ Este documento detalha exclusivamente as estruturas de dados escolhidas para a F
 * **Complexidade Temporal:** $\mathcal{O}(1)$ — aguarda pela leitura de um único caráter no buffer de entrada.
 * **Complexidade Espacial:** $\mathcal{O}(1)$ — utiliza apenas o buffer de entrada padrão (`stdin`).
 
+### 2.3. Função `Limpar_Buffer()`
+* **O que faz:** Lê e descarta todos os caracteres residuais presentes no buffer de entrada padrão (`stdin`), caractere por caractere, até encontrar uma quebra de linha (`\n`) ou o fim do fluxo de dados (`EOF`).
+* **Por que é usada:**
+    1. **Robustez e Prevenção de Loops Infinitos:** Quando o `scanf` tenta ler um tipo específico (como `%d` para um número inteiro) e o utilizador introduz um tipo inválido (como uma letra), o `scanf` falha e recusa-se a consumir o caractere. Esse caractere inválido fica preso no buffer. Sem a função `Limpar_Buffer`, a próxima iteração do menu tentaria ler o mesmo caractere repetidamente em frações de segundo, resultando num loop infinito.
+    2. **Integridade na Leitura de Strings:** Após leituras numéricas ou leituras de texto com limite de espaço, a quebra de linha (a tecla *Enter* primida pelo utilizador) ou restos de palavras ficam no `stdin`. A limpeza garante que os `scanf` subsequentes (especialmente aqueles baseados em `[^\n]`) iniciem com a memória do teclado totalmente limpa, impedindo que "engulam" lixo de operações anteriores e pulem etapas de cadastro.
+* **Complexidade Temporal:** $\mathcal{O}(C)$, onde $C$ é o número de caracteres residuais atualmente presos no buffer do teclado. Para efeitos práticos e de interação humana, a complexidade é considerada instantânea.
+* **Complexidade Espacial:** $\mathcal{O}(1)$ — aloca estritamente uma única variável primitiva auxiliar (`int c`) na pilha de chamadas (*call stack*), não consumindo memória adicional.
+
 ---
 ## 3. Resumo de Complexidade das Estruturas
 
