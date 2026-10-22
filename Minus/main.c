@@ -1,34 +1,28 @@
-#include <stddef.h>
-
-#include "tipos.h"
 #include "contas.h"
 #include "lancamentos.h"
 #include "interface.h"
 
 
 int main() {
-    Conta contas_principais[5] = {
-        {0, NULL, SEM_VALOR, 0, 0, "Ativo", "1"},
-        {0, NULL, SEM_VALOR, 0, 0, "Passivo", "2"},
-        {0, NULL, SEM_VALOR, 0, 0, "Receita", "3"},
-        {0, NULL, SEM_VALOR, 0, 0, "Despesa", "4"},
-        {0, NULL, SEM_VALOR, 0, 0, "Patrimonio liquido", "5"}
+    Conta *categorias[5] = {
+        Conta_Criar("1", "Ativo", SEM_VALOR),
+        Conta_Criar("2", "Passivo", SEM_VALOR),
+        Conta_Criar("3", "Receita", SEM_VALOR),
+        Conta_Criar("4", "Despesa", SEM_VALOR),
+        Conta_Criar("5", "Patrimonio liquido", SEM_VALOR)
     };
 
-    Lancamento *todos_lancamentos = NULL;
-    int quantidade_lancamentos = 0;
-    int capacidade_lancamentos = 0;
+    Colecao_Lancamentos *colecao = Colecao_Lancamentos_Criar();
 
-    int programa_rodando = CONTINUAR;
-    while (programa_rodando) {
-        programa_rodando = Menu(contas_principais, &todos_lancamentos, &quantidade_lancamentos,
-                                &capacidade_lancamentos);
+    int rodando = CONTINUAR;
+    while (rodando) {
+        rodando = Menu_Principal(categorias, colecao);
     }
 
-    for (int indice = 0; indice < 5; indice++)
-        Liberar_Contas(&contas_principais[indice], 1);
-
-    Liberar_Lancamentos(todos_lancamentos, quantidade_lancamentos);
+    for (int i = 0; i < 5; i++) {
+        Conta_Destruir(categorias[i]);
+    }
+    Colecao_Lancamentos_Destruir(colecao);
 
     return 0;
 }

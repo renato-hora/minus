@@ -4,17 +4,11 @@
 #include <time.h>
 
 #include "interface.h"
-#include "contas.h"
-#include "lancamentos.h"
-#include "tipos.h"
-
 
 void Limpar_Buffer() {
     int c;
-    while ((c = getchar()) != '\n' && c != EOF) {
-    }
+    while ((c = getchar()) != '\n' && c != EOF);
 }
-
 
 void Limpar_Tela() {
 #ifdef _WIN32
@@ -26,27 +20,29 @@ void Limpar_Tela() {
     fflush(stdout);
 }
 
-
 void Esperar(double segundos) {
     fflush(stdout);
-    clock_t tempo_alvo = clock() + (segundos * CLOCKS_PER_SEC);
-    while (clock() < tempo_alvo) {
-    }
+    clock_t tempo = clock() + (segundos * CLOCKS_PER_SEC);
+    while (clock() < tempo);
 }
 
+void Obter_Data_Hora_Atual(char *destino, size_t tamanho) {
+    time_t t = time(NULL);
+    struct tm *info = localtime(&t);
+    strftime(destino, tamanho, "%d/%m/%Y %H:%M:%S", info);
+}
 
 int Ler_Valor_Centavos(unsigned long long *centavos_out) {
     long long reais = 0, centavos = 0;
     char buffer[64];
-
-    printf("Valor (R$ ex: 120.00 ou 120,00): ");
+    printf("Valor (R$ ex: 120.00): ");
     if (scanf(" %63s", buffer) != 1) return 0;
     Limpar_Buffer();
 
     char *ponto = strchr(buffer, ',');
     if (ponto) *ponto = '.';
-
     ponto = strchr(buffer, '.');
+
     if (ponto) {
         *ponto = '\0';
         reais = atoll(buffer);
@@ -55,54 +51,243 @@ int Ler_Valor_Centavos(unsigned long long *centavos_out) {
         else if (strlen(cent_str) >= 2) centavos = (cent_str[0] - '0') * 10 + (cent_str[1] - '0');
     } else {
         reais = atoll(buffer);
-        centavos = 0;
     }
-
     if (reais < 0 || centavos < 0) return 0;
     *centavos_out = (unsigned long long) (reais * 100 + centavos);
     return 1;
 }
 
+void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
+    int opcao = CONTINUAR;
+    while (opcao != SAIR) {
+        Limpar_Tela();
+        printf("================ CRIACAO DE CONTAS ================\n\n");
+        for (int i = 0; i < quantidade_categorias; i++) {
+            printf("[%d] %s\n", i + 1, Conta_Obter_Nome(categorias[i]));
+        }
+        printf("\n[0] Voltar ao menu principal\nOpcao: ");
+        if (scanf("%d", &opcao) != 1) {
+            Limpar_Buffer();
+            continue;
+        }
+        Limpar_Buffer();
 
-int Menu(Conta *contas, Lancamento **lancamentos, int *quantidade, int *capacidade) {
+        if (opcao == 0) return;
+        if (opcao >= 1 && opcao <= quantidade_categorias) {
+            Conta *raiz = categorias[opcao - 1];
+            char cod_sub[64], nome[100];
+
+            printf("\n--- Criar subconta em '%s' ---\n", Conta_Obter_Nome(raiz));
+            printf("Codigo completo (ex: %s.1): ", Conta_Obter_Codigo(raiz));
+            scanf(" %63s", cod_sub);
+            Limpar_Buffer();
+
+            printf("Nome da subconta: ");
+            scanf(" %[^\n]", nome);
+            Limpar_Buffer();
+
+            int t;
+            printf("Tipo [1: Agrupadora | 2: Recebe Valores]: ");
+            scanf("%d", &t);
+            Limpar_Buffer();
+
+            Conta *existente = NULL;
+            for (int i = 0; i < quantidade_categorias; i++) {
+                existente = Conta_Buscar_Subconta(categorias[i], cod_sub);
+                if (existente) break;
+            }
+            if (existente) {
+                printf("\n[ERRO] Codigo de conta ja existe!\n");
+                Esperar(1.5);
+                continue;
+            }
+
+            char cod_pai[64];
+            strncpy(cod_pai, cod_sub, 63);
+            cod_pai[63] = '\0';
+            char *ultimo_ponto = strrchr(cod_pai, '.');
+            if (!ultimo_ponto) {
+                printf("\n[ERRO] Codigo invalido! Deve possuir formato hierarquico (ex: %s.1).\n",
+                       Conta_Obter_Codigo(raiz));
+                Esperar(1.5);
+                continue;
+            }
+            *ultimo_ponto = '\0';
+
+            Conta *pai = NULL;
+            for (int i = 0; i < quantidade_categorias; i++) {
+                pai = Conta_Buscar_Subconta(categorias[i], cod_pai);
+                if (pai) break;
+            }
+
+            if (!pai) {
+                printf("\n[ERRO] Conta pai ('%s') nao existe!\n", cod_pai);
+                Esperar(1.5);
+                continue;
+            }
+
+            Conta *nova = Conta_Criar(cod_sub, nome, (t == 2) ? COM_VALOR : SEM_VALOR);
+            if (nova && Conta_Adicionar_Filha(pai, nova)) {
+                printf("\n[SUCESSO] Conta cadastrada!\n");
+            } else {
+                printf("\n[ERRO] Falha ao criar conta.\n");
+                Conta_Destruir(nova);
+            }
+            Esperar(1.5);
+        }
+    }
+}
+
+void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao) {
+    Limpar_Tela();
+    printf("================ REGISTRO DE LANCAMENTO ================\n\n");
+    char data_hora[20], desc[100];
+    Obter_Data_Hora_Atual(data_hora, sizeof(data_hora));
+
+    /* ALTERAÇÃO: Permite ao usuário digitar 0 na descrição para cancelar e voltar ao menu principal */
+    printf("Descricao (ou [0] para voltar): ");
+    scanf(" %[^\n]", desc);
+    Limpar_Buffer();
+
+    if (strcmp(desc, "0") == 0) {
+        return;
+    }
+
+    int id = Colecao_Lancamentos_Obter_Quantidade(colecao) + 1;
+    Lancamento *l = Lancamento_Criar(id, data_hora, desc);
+    if (!l) {
+        printf("[ERRO] Falha na alocacao de memoria.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    int continuar = 1;
+    while (continuar) {
+        char cod[64];
+
+        printf("\nCodigo da Conta (ou [0] para cancelar e voltar): ");
+        scanf(" %63s", cod);
+        Limpar_Buffer();
+
+        if (strcmp(cod, "0") == 0) {
+            Lancamento_Destruir(l);
+            printf("\n[CANCELADO] Registro de lancamento cancelado.\n");
+            Esperar(1.5);
+            return;
+        }
+
+        Conta *encontrada = NULL;
+        for (int i = 0; i < quantidade_categorias; i++) {
+            encontrada = Conta_Buscar_Subconta(categorias[i], cod);
+            if (encontrada) break;
+        }
+
+        if (!encontrada || Conta_Obter_Tipo(encontrada) == SEM_VALOR) {
+            printf("[ERRO] Conta invalida ou agrupadora!\n");
+            continue;
+        }
+
+        int tp;
+        printf("Tipo [1: Debito | 2: Credito]: ");
+        scanf("%d", &tp);
+        Limpar_Buffer();
+
+        unsigned long long valor = 0;
+        if (!Ler_Valor_Centavos(&valor) || valor == 0) {
+            printf("[ERRO] Valor invalido! Tente novamente.\n");
+            continue;
+        }
+
+        Partida *p = Partida_Criar(cod, (tp == 1) ? DEBITO : CREDITO, valor);
+        Lancamento_Adicionar_Partida(l, p);
+
+        if (Lancamento_Obter_Quantidade_Partidas(l) >= 2) {
+            printf("Adicionar outra partida? (1: Sim | 0: Nao): ");
+            scanf("%d", &continuar);
+            Limpar_Buffer();
+        }
+    }
+
+    if (Lancamento_Validar_Regra_Ouro(l)) {
+        Colecao_Lancamentos_Adicionar(colecao, l);
+        for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(l); i++) {
+            Partida *p = Lancamento_Obter_Partida_Indice(l, i);
+            for (int c = 0; c < quantidade_categorias; c++) {
+                Conta *ct = Conta_Buscar_Subconta(categorias[c], Partida_Obter_Codigo_Conta(p));
+                if (ct) {
+                    Conta_Atualizar_Saldo(ct, Partida_Obter_Valor_Centavos(p), Partida_Obter_Tipo(p));
+                    break;
+                }
+            }
+        }
+        printf("\n[SUCESSO] Lancamento registrado!\n");
+    } else {
+        printf("\n[ERRO] Violacao da Regra de Ouro (Debitos != Creditos).\n");
+        Lancamento_Destruir(l);
+    }
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v;
+    scanf("%d", &v);
+    Limpar_Buffer();
+}
+
+void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
+    Limpar_Tela();
+    printf("================ HISTORICO DE LANCAMENTOS ================\n\n");
+    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
+
+    for (int i = 0; i < total; i++) {
+        Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
+        printf("ID: %d | Data: %s | Desc: %s\n",
+               Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l), Lancamento_Obter_Descricao(l));
+        for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
+            Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+            printf("  - Conta: %s | %s | R$ %.2f\n",
+                   Partida_Obter_Codigo_Conta(p),
+                   Partida_Obter_Tipo(p) == DEBITO ? "DEBITO" : "CREDITO",
+                   Partida_Obter_Valor_Centavos(p) / 100.0);
+        }
+        printf("--------------------------------------------------\n");
+    }
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v;
+    scanf("%d", &v);
+    Limpar_Buffer();
+}
+
+void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
+    Limpar_Tela();
+    printf("================ CONSULTA DE SALDOS ================\n\n");
+    for (int i = 0; i < quantidade_categorias; i++) {
+        Conta_Exibir_Hierarquia(categorias[i], 0);
+    }
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v;
+    scanf("%d", &v);
+    Limpar_Buffer();
+}
+
+int Menu_Principal(Conta **categorias, Colecao_Lancamentos *colecao) {
     Limpar_Tela();
     printf("--------------------- MENU MINUS ---------------------\n");
     printf("[1] Criar contas\n");
     printf("[2] Registrar lancamentos\n");
     printf("[3] Listar lancamentos\n");
     printf("[4] Exibir saldo\n\n");
-    printf("[0] Desligar o MINUS\n\n");
-    printf("Opcao: ");
+    printf("[0] Desligar o MINUS\n\nOpcao: ");
 
-    char opcao_menu;
-    if (scanf(" %c", &opcao_menu) != 1) {
+    char opt;
+    if (scanf(" %c", &opt) != 1) {
         Limpar_Buffer();
         return CONTINUAR;
     }
     Limpar_Buffer();
 
-    if (opcao_menu == '1') {
-        Criar_Conta(contas, 5);
-    } else if (opcao_menu == '2') {
-        Registrar_Lancamentos(contas, 5, lancamentos, quantidade, capacidade);
-    } else if (opcao_menu == '3') {
-        Listar_Lancamentos(*lancamentos, *quantidade);
-    } else if (opcao_menu == '4') {
-        Exibir_Saldo(contas, 5);
-    } else if (opcao_menu == '0') {
-        printf("\nSaindo...\n");
-        Esperar(1.0);
-        return SAIR;
-    } else {
-        printf("Digito invalido! Por favor selecione uma das opcoes acima.\n");
-        Esperar(2.0);
-    }
+    if (opt == '1') Menu_Criar_Conta(categorias, 5);
+    else if (opt == '2') Menu_Registrar_Lancamento(categorias, 5, colecao);
+    else if (opt == '3') Menu_Listar_Lancamentos(colecao);
+    else if (opt == '4') Menu_Exibir_Saldo(categorias, 5);
+    else if (opt == '0') return SAIR;
+
     return CONTINUAR;
-}
-
-
-void Obter_Data_Hora_Atual(char *destino_string, size_t tamanho_maximo) {
-    time_t tempo_segundos = time(NULL);
-    struct tm *informacao_tempo = localtime(&tempo_segundos);
-    strftime(destino_string, tamanho_maximo, "%d/%m/%Y %H:%M:%S", informacao_tempo);
 }

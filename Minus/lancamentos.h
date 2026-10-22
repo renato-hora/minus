@@ -3,11 +3,44 @@
 
 #include "tipos.h"
 
-void Listar_Lancamentos(const Lancamento *lancamentos, int quantidade);
+typedef struct Partida Partida;
+typedef struct Lancamento Lancamento;
+typedef struct Colecao_Lancamentos Colecao_Lancamentos;
 
-void Registrar_Lancamentos(Conta *contas, int quantidade_contas, Lancamento **lancamentos, int *quantidade,
-                           int *capacidade);
+Partida *Partida_Criar(const char *codigo_conta, Tipo_Partida tipo, unsigned long long valor_centavos);
 
-void Liberar_Lancamentos(Lancamento *lancamentos, int quantidade);
+Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descricao);
+
+void Lancamento_Adicionar_Partida(Lancamento *l, Partida *p);
+
+void Lancamento_Destruir(Lancamento *l);
+
+int Lancamento_Validar_Regra_Ouro(const Lancamento *l);
+
+Colecao_Lancamentos *Colecao_Lancamentos_Criar();
+
+void Colecao_Lancamentos_Destruir(Colecao_Lancamentos *colecao);
+
+int Colecao_Lancamentos_Adicionar(Colecao_Lancamentos *colecao, Lancamento *l);
+
+int Colecao_Lancamentos_Obter_Quantidade(const Colecao_Lancamentos *colecao);
+
+Lancamento *Colecao_Lancamentos_Obter_Indice(const Colecao_Lancamentos *colecao, int indice);
+
+int Lancamento_Obter_Id(const Lancamento *l);
+
+const char *Lancamento_Obter_Data_Hora(const Lancamento *l);
+
+const char *Lancamento_Obter_Descricao(const Lancamento *l);
+
+int Lancamento_Obter_Quantidade_Partidas(const Lancamento *l);
+
+Partida *Lancamento_Obter_Partida_Indice(const Lancamento *l, int indice);
+
+const char *Partida_Obter_Codigo_Conta(const Partida *p);
+
+Tipo_Partida Partida_Obter_Tipo(const Partida *p);
+
+unsigned long long Partida_Obter_Valor_Centavos(const Partida *p);
 
 #endif
