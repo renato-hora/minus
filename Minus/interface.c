@@ -144,7 +144,6 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     char data_hora[20], desc[100];
     Obter_Data_Hora_Atual(data_hora, sizeof(data_hora));
 
-    /* ALTERAÇÃO: Permite ao usuário digitar 0 na descrição para cancelar e voltar ao menu principal */
     printf("Descricao (ou [0] para voltar): ");
     scanf(" %[^\n]", desc);
     Limpar_Buffer();
