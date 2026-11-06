@@ -3,7 +3,7 @@
 #include "interface.h"
 
 
-int main() {
+int main(void) {
     Conta *categorias[5] = {
         Conta_Criar("1", "Ativo", SEM_VALOR),
         Conta_Criar("2", "Passivo", SEM_VALOR),

@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra
+CFLAGS = -Wall -Wextra -std=c11
 SRC = $(wildcard *.c)
 
 minus: $(SRC) $(wildcard *.h)

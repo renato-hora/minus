@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "lancamentos.h"
+#include "biblioteca.h"
 
 struct Partida {
     unsigned long long valor_centavos;
@@ -35,6 +36,10 @@ Partida *Partida_Criar(const char *codigo_conta, Tipo_Partida tipo, unsigned lon
     return p;
 }
 
+void Partida_Destruir(Partida *p) {
+    free(p);
+}
+
 Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descricao) {
     if (!data_hora || !descricao) return NULL;
     Lancamento *l = (Lancamento *) malloc(sizeof(struct Lancamento));
@@ -42,7 +47,7 @@ Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descrica
     l->id = id;
     strncpy(l->data_hora, data_hora, 19);
     l->data_hora[19] = '\0';
-    l->descricao = strdup(descricao);
+    l->descricao = dup_str(descricao);
     if (!l->descricao) {
         free(l);
         return NULL;
@@ -53,16 +58,17 @@ Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descrica
     return l;
 }
 
-void Lancamento_Adicionar_Partida(Lancamento *l, Partida *p) {
-    if (!l || !p) return;
+int Lancamento_Adicionar_Partida(Lancamento *l, Partida *p) {
+    if (!l || !p) return 0;
     if (l->quantidade_partidas == l->capacidade_partidas) {
         int nova_cap = (l->capacidade_partidas == 0) ? 2 : l->capacidade_partidas * 2;
         Partida **temp = (Partida **) realloc(l->partidas, nova_cap * sizeof(Partida *));
-        if (!temp) return;
+        if (!temp) return 0;
         l->partidas = temp;
         l->capacidade_partidas = nova_cap;
     }
     l->partidas[l->quantidade_partidas++] = p;
+    return 1;
 }
 
 int Lancamento_Validar_Regra_Ouro(const Lancamento *l) {
@@ -83,7 +89,7 @@ void Lancamento_Destruir(Lancamento *l) {
     free(l);
 }
 
-Colecao_Lancamentos *Colecao_Lancamentos_Criar() {
+Colecao_Lancamentos *Colecao_Lancamentos_Criar(void) {
     Colecao_Lancamentos *c = (Colecao_Lancamentos *) malloc(sizeof(struct Colecao_Lancamentos));
     if (!c) return NULL;
     c->itens = NULL;

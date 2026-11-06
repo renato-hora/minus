@@ -5,12 +5,12 @@
 
 #include "interface.h"
 
-void Limpar_Buffer() {
+void Limpar_Buffer(void) {
     int c;
     while ((c = getchar()) != '\n' && c != EOF);
 }
 
-void Limpar_Tela() {
+void Limpar_Tela(void) {
 #ifdef _WIN32
     system("cls");
 #else
@@ -83,7 +83,7 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
             Limpar_Buffer();
 
             printf("Nome da subconta: ");
-            scanf(" %[^\n]", nome);
+            scanf(" %99[^\n]", nome);
             Limpar_Buffer();
 
             int t;
@@ -145,7 +145,7 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     Obter_Data_Hora_Atual(data_hora, sizeof(data_hora));
 
     printf("Descricao (ou [0] para voltar): ");
-    scanf(" %[^\n]", desc);
+    scanf(" %99[^\n]", desc);
     Limpar_Buffer();
 
     if (strcmp(desc, "0") == 0) {
@@ -198,7 +198,13 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
         }
 
         Partida *p = Partida_Criar(cod, (tp == 1) ? DEBITO : CREDITO, valor);
-        Lancamento_Adicionar_Partida(l, p);
+        if (!p || !Lancamento_Adicionar_Partida(l, p)) {
+            Partida_Destruir(p);
+            Lancamento_Destruir(l);
+            printf("[ERRO] Falha na alocacao de memoria.\n");
+            Esperar(1.5);
+            return;
+        }
 
         if (Lancamento_Obter_Quantidade_Partidas(l) >= 2) {
             printf("Adicionar outra partida? (1: Sim | 0: Nao): ");
@@ -208,7 +214,12 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     }
 
     if (Lancamento_Validar_Regra_Ouro(l)) {
-        Colecao_Lancamentos_Adicionar(colecao, l);
+        if (!Colecao_Lancamentos_Adicionar(colecao, l)) {
+            printf("\n[ERRO] Falha na alocacao de memoria ao salvar lancamento.\n");
+            Lancamento_Destruir(l);
+            Esperar(1.5);
+            return;
+        }
         for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(l); i++) {
             Partida *p = Lancamento_Obter_Partida_Indice(l, i);
             for (int c = 0; c < quantidade_categorias; c++) {

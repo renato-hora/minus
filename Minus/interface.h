@@ -4,9 +4,9 @@
 #include "contas.h"
 #include "lancamentos.h"
 
-void Limpar_Buffer();
+void Limpar_Buffer(void);
 
-void Limpar_Tela();
+void Limpar_Tela(void);
 
 void Esperar(double segundos);
 

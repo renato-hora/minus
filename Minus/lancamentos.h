@@ -9,15 +9,17 @@ typedef struct Colecao_Lancamentos Colecao_Lancamentos;
 
 Partida *Partida_Criar(const char *codigo_conta, Tipo_Partida tipo, unsigned long long valor_centavos);
 
+void Partida_Destruir(Partida *p);
+
 Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descricao);
 
-void Lancamento_Adicionar_Partida(Lancamento *l, Partida *p);
+int Lancamento_Adicionar_Partida(Lancamento *l, Partida *p);
 
 void Lancamento_Destruir(Lancamento *l);
 
 int Lancamento_Validar_Regra_Ouro(const Lancamento *l);
 
-Colecao_Lancamentos *Colecao_Lancamentos_Criar();
+Colecao_Lancamentos *Colecao_Lancamentos_Criar(void);
 
 void Colecao_Lancamentos_Destruir(Colecao_Lancamentos *colecao);
 

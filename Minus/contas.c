@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "contas.h"
+#include "biblioteca.h"
 
 struct Conta {
     long long valor_centavos;
@@ -18,8 +19,8 @@ Conta *Conta_Criar(const char *codigo, const char *nome, Tipo_Conta tipo) {
     Conta *nova = (Conta *) malloc(sizeof(struct Conta));
     if (!nova) return NULL;
 
-    nova->codigo_hierarquico = strdup(codigo);
-    nova->nome = strdup(nome);
+    nova->codigo_hierarquico = dup_str(codigo);
+    nova->nome = dup_str(nome);
     if (!nova->codigo_hierarquico || !nova->nome) {
         free(nova->codigo_hierarquico);
         free(nova->nome);
