@@ -138,7 +138,7 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
     }
 }
 
-void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao) {
+void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
     Limpar_Tela();
     printf("================ REGISTRO DE LANCAMENTO ================\n\n");
     char data_hora[20], desc[100];
@@ -241,6 +241,201 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     Limpar_Buffer();
 }
 
+void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+    Limpar_Tela();
+    printf("================ EDICAO DE LANCAMENTO ================\n\n");
+    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
+    if (total == 0) {
+        printf("Nenhum lancamento cadastrado.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    for (int i = 0; i < total; i++) {
+        Lancamento *item = Colecao_Lancamentos_Obter_Indice(colecao, i);
+        printf("ID: %d | Data: %s | Desc: %s\n",
+               Lancamento_Obter_Id(item), Lancamento_Obter_Data_Hora(item), Lancamento_Obter_Descricao(item));
+    }
+
+    int id;
+    printf("\nID do lancamento para editar (ou [0] para voltar): ");
+    if (scanf("%d", &id) != 1 || id == 0) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    int posicao = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id);
+    if (posicao == -1) {
+        printf("\n[ERRO] Lancamento nao encontrado!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Lancamento *antigo = Colecao_Lancamentos_Obter_Indice(colecao, posicao);
+    char desc[100];
+    printf("Nova descricao: ");
+    scanf(" %99[^\n]", desc);
+    Limpar_Buffer();
+
+    Lancamento *novo = Lancamento_Criar(Lancamento_Obter_Id(antigo), Lancamento_Obter_Data_Hora(antigo), desc);
+    if (!novo) {
+        printf("[ERRO] Falha na alocacao de memoria.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    int continuar = 1;
+    while (continuar) {
+        char cod[64];
+        printf("\nCodigo da Conta (ou [0] para cancelar): ");
+        scanf(" %63s", cod);
+        Limpar_Buffer();
+
+        if (strcmp(cod, "0") == 0) {
+            Lancamento_Destruir(novo);
+            printf("\n[CANCELADO] Edicao cancelada.\n");
+            Esperar(1.5);
+            return;
+        }
+
+        Conta *encontrada = NULL;
+        for (int i = 0; i < quantidade_categorias; i++) {
+            encontrada = Conta_Buscar_Subconta(categorias[i], cod);
+            if (encontrada) break;
+        }
+
+        if (!encontrada || Conta_Obter_Tipo(encontrada) == SEM_VALOR) {
+            printf("[ERRO] Conta invalida ou agrupadora!\n");
+            continue;
+        }
+
+        int tp;
+        printf("Tipo [1: Debito | 2: Credito]: ");
+        scanf("%d", &tp);
+        Limpar_Buffer();
+
+        unsigned long long valor = 0;
+        if (!Ler_Valor_Centavos(&valor) || valor == 0) {
+            printf("[ERRO] Valor invalido! Tente novamente.\n");
+            continue;
+        }
+
+        Partida *p = Partida_Criar(cod, (tp == 1) ? DEBITO : CREDITO, valor);
+        if (!p || !Lancamento_Adicionar_Partida(novo, p)) {
+            Partida_Destruir(p);
+            Lancamento_Destruir(novo);
+            printf("[ERRO] Falha na alocacao de memoria.\n");
+            Esperar(1.5);
+            return;
+        }
+
+        if (Lancamento_Obter_Quantidade_Partidas(novo) >= 2) {
+            printf("Adicionar outra partida? (1: Sim | 0: Nao): ");
+            scanf("%d", &continuar);
+            Limpar_Buffer();
+        }
+    }
+
+    if (Lancamento_Validar_Regra_Ouro(novo)) {
+        for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(antigo); i++) {
+            Partida *p = Lancamento_Obter_Partida_Indice(antigo, i);
+            Tipo_Partida inv = (Partida_Obter_Tipo(p) == DEBITO) ? CREDITO : DEBITO;
+            for (int c = 0; c < quantidade_categorias; c++) {
+                Conta *ct = Conta_Buscar_Subconta(categorias[c], Partida_Obter_Codigo_Conta(p));
+                if (ct) {
+                    Conta_Atualizar_Saldo(ct, Partida_Obter_Valor_Centavos(p), inv);
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(novo); i++) {
+            Partida *p = Lancamento_Obter_Partida_Indice(novo, i);
+            for (int c = 0; c < quantidade_categorias; c++) {
+                Conta *ct = Conta_Buscar_Subconta(categorias[c], Partida_Obter_Codigo_Conta(p));
+                if (ct) {
+                    Conta_Atualizar_Saldo(ct, Partida_Obter_Valor_Centavos(p), Partida_Obter_Tipo(p));
+                    break;
+                }
+            }
+        }
+        Colecao_Lancamentos_Substituir_Na_Posicao(colecao, posicao, novo);
+        Historico_Operacoes_Registrar_Edicao(historico, antigo, novo, posicao);
+        printf("\n[SUCESSO] Lancamento editado!\n");
+    } else {
+        printf("\n[ERRO] Violacao da Regra de Ouro (Debitos != Creditos).\n");
+        Lancamento_Destruir(novo);
+    }
+    Esperar(1.5);
+}
+
+void Menu_Remover_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+    Limpar_Tela();
+    printf("================ REMOCAO DE LANCAMENTO ================\n\n");
+    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
+    if (total == 0) {
+        printf("Nenhum lancamento cadastrado.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    for (int i = 0; i < total; i++) {
+        Lancamento *item = Colecao_Lancamentos_Obter_Indice(colecao, i);
+        printf("ID: %d | Data: %s | Desc: %s\n",
+               Lancamento_Obter_Id(item), Lancamento_Obter_Data_Hora(item), Lancamento_Obter_Descricao(item));
+    }
+
+    int id;
+    printf("\nID do lancamento para remover (ou [0] para voltar): ");
+    if (scanf("%d", &id) != 1 || id == 0) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    int posicao = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id);
+    if (posicao == -1) {
+        printf("\n[ERRO] Lancamento nao encontrado!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Lancamento *removido = Colecao_Lancamentos_Remover_Da_Posicao(colecao, posicao);
+    for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(removido); i++) {
+        Partida *p = Lancamento_Obter_Partida_Indice(removido, i);
+        Tipo_Partida inv = (Partida_Obter_Tipo(p) == DEBITO) ? CREDITO : DEBITO;
+        for (int c = 0; c < quantidade_categorias; c++) {
+            Conta *ct = Conta_Buscar_Subconta(categorias[c], Partida_Obter_Codigo_Conta(p));
+            if (ct) {
+                Conta_Atualizar_Saldo(ct, Partida_Obter_Valor_Centavos(p), inv);
+                break;
+            }
+        }
+    }
+
+    Historico_Operacoes_Registrar_Remocao(historico, removido, posicao);
+    printf("\n[SUCESSO] Lancamento removido!\n");
+    Esperar(1.5);
+}
+
+void Menu_Desfazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+    if (Historico_Operacoes_Desfazer_Ultima(historico, categorias, quantidade_categorias, colecao)) {
+        printf("\n[SUCESSO] Ultima operacao desfeita!\n");
+    } else {
+        printf("\n[AVISO] Nenhuma operacao para desfazer.\n");
+    }
+    Esperar(1.5);
+}
+
+void Menu_Refazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+    if (Historico_Operacoes_Refazer_Ultima(historico, categorias, quantidade_categorias, colecao)) {
+        printf("\n[SUCESSO] Operacao refeita!\n");
+    } else {
+        printf("\n[AVISO] Nenhuma operacao para refazer.\n");
+    }
+    Esperar(1.5);
+}
+
 void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
     Limpar_Tela();
     printf("================ HISTORICO DE LANCAMENTOS ================\n\n");
@@ -277,13 +472,17 @@ void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
     Limpar_Buffer();
 }
 
-int Menu_Principal(Conta **categorias, Colecao_Lancamentos *colecao) {
+int Menu_Principal(Conta **categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
     Limpar_Tela();
     printf("--------------------- MENU MINUS ---------------------\n");
     printf("[1] Criar contas\n");
     printf("[2] Registrar lancamentos\n");
     printf("[3] Listar lancamentos\n");
-    printf("[4] Exibir saldo\n\n");
+    printf("[4] Exibir saldo\n");
+    printf("[5] Editar lancamento\n");
+    printf("[6] Remover lancamento\n");
+    printf("[7] Desfazer ultima operacao\n");
+    printf("[8] Refazer ultima operacao\n\n");
     printf("[0] Desligar o MINUS\n\nOpcao: ");
 
     char opt;
@@ -294,9 +493,13 @@ int Menu_Principal(Conta **categorias, Colecao_Lancamentos *colecao) {
     Limpar_Buffer();
 
     if (opt == '1') Menu_Criar_Conta(categorias, 5);
-    else if (opt == '2') Menu_Registrar_Lancamento(categorias, 5, colecao);
+    else if (opt == '2') Menu_Registrar_Lancamento(categorias, 5, colecao, historico);
     else if (opt == '3') Menu_Listar_Lancamentos(colecao);
     else if (opt == '4') Menu_Exibir_Saldo(categorias, 5);
+    else if (opt == '5') Menu_Editar_Lancamento(categorias, 5, colecao, historico);
+    else if (opt == '6') Menu_Remover_Lancamento(categorias, 5, colecao, historico);
+    else if (opt == '7') Menu_Desfazer_Operacao(categorias, 5, colecao, historico);
+    else if (opt == '8') Menu_Refazer_Operacao(categorias, 5, colecao, historico);
     else if (opt == '0') return SAIR;
 
     return CONTINUAR;

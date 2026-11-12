@@ -1,6 +1,7 @@
 #include "contas.h"
 #include "lancamentos.h"
 #include "interface.h"
+#include "historico.h"
 
 
 int main(void) {
@@ -13,12 +14,14 @@ int main(void) {
     };
 
     Colecao_Lancamentos *colecao = Colecao_Lancamentos_Criar();
+    Historico_Operacoes *historico = Historico_Operacoes_Criar();
 
     int rodando = CONTINUAR;
     while (rodando) {
-        rodando = Menu_Principal(categorias, colecao);
+        rodando = Menu_Principal(categorias, colecao, historico);
     }
 
+    Historico_Operacoes_Destruir(historico);
     for (int i = 0; i < 5; i++) {
         Conta_Destruir(categorias[i]);
     }

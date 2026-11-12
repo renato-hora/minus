@@ -136,3 +136,45 @@ Partida *Lancamento_Obter_Partida_Indice(const Lancamento *l, int i) {
 const char *Partida_Obter_Codigo_Conta(const Partida *p) { return p ? p->codigo_conta : NULL; }
 Tipo_Partida Partida_Obter_Tipo(const Partida *p) { return p ? p->tipo : DEBITO; }
 unsigned long long Partida_Obter_Valor_Centavos(const Partida *p) { return p ? p->valor_centavos : 0; }
+
+int Colecao_Lancamentos_Inserir_Na_Posicao(Colecao_Lancamentos *c, Lancamento *l, int posicao) {
+    if (!c || !l || posicao < 0 || posicao > c->quantidade) return 0;
+    if (c->quantidade == c->capacidade) {
+        int nova_cap = (c->capacidade == 0) ? 4 : c->capacidade * 2;
+        Lancamento **temp = (Lancamento **) realloc(c->itens, nova_cap * sizeof(Lancamento *));
+        if (!temp) return 0;
+        c->itens = temp;
+        c->capacidade = nova_cap;
+    }
+    for (int i = c->quantidade; i > posicao; i--) {
+        c->itens[i] = c->itens[i - 1];
+    }
+    c->itens[posicao] = l;
+    c->quantidade++;
+    return 1;
+}
+
+Lancamento *Colecao_Lancamentos_Remover_Da_Posicao(Colecao_Lancamentos *c, int posicao) {
+    if (!c || posicao < 0 || posicao >= c->quantidade) return NULL;
+    Lancamento *removido = c->itens[posicao];
+    for (int i = posicao; i < c->quantidade - 1; i++) {
+        c->itens[i] = c->itens[i + 1];
+    }
+    c->quantidade--;
+    return removido;
+}
+
+Lancamento *Colecao_Lancamentos_Substituir_Na_Posicao(Colecao_Lancamentos *c, int posicao, Lancamento *novo) {
+    if (!c || !novo || posicao < 0 || posicao >= c->quantidade) return NULL;
+    Lancamento *anterior = c->itens[posicao];
+    c->itens[posicao] = novo;
+    return anterior;
+}
+
+int Colecao_Lancamentos_Buscar_Posicao_Por_Id(const Colecao_Lancamentos *c, int id) {
+    if (!c) return -1;
+    for (int i = 0; i < c->quantidade; i++) {
+        if (c->itens[i]->id == id) return i;
+    }
+    return -1;
+}
