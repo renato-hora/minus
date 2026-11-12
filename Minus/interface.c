@@ -1,4 +1,4 @@
-#include <stdio.h>
+﻿#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -138,7 +138,8 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
     }
 }
 
-void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
+                               Historico_Operacoes *historico) {
     Limpar_Tela();
     printf("================ REGISTRO DE LANCAMENTO ================\n\n");
     char data_hora[20], desc[100];
@@ -230,6 +231,7 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
                 }
             }
         }
+        Historico_Operacoes_Registrar_Inclusao(historico, l, Colecao_Lancamentos_Obter_Quantidade(colecao) - 1);
         printf("\n[SUCESSO] Lancamento registrado!\n");
     } else {
         printf("\n[ERRO] Violacao da Regra de Ouro (Debitos != Creditos).\n");
@@ -241,7 +243,8 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     Limpar_Buffer();
 }
 
-void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
+                            Historico_Operacoes *historico) {
     Limpar_Tela();
     printf("================ EDICAO DE LANCAMENTO ================\n\n");
     int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
@@ -369,7 +372,8 @@ void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colec
     Esperar(1.5);
 }
 
-void Menu_Remover_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+void Menu_Remover_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
+                             Historico_Operacoes *historico) {
     Limpar_Tela();
     printf("================ REMOCAO DE LANCAMENTO ================\n\n");
     int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
@@ -418,7 +422,8 @@ void Menu_Remover_Lancamento(Conta **categorias, int quantidade_categorias, Cole
     Esperar(1.5);
 }
 
-void Menu_Desfazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+void Menu_Desfazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
+                            Historico_Operacoes *historico) {
     if (Historico_Operacoes_Desfazer_Ultima(historico, categorias, quantidade_categorias, colecao)) {
         printf("\n[SUCESSO] Ultima operacao desfeita!\n");
     } else {
@@ -427,7 +432,8 @@ void Menu_Desfazer_Operacao(Conta **categorias, int quantidade_categorias, Colec
     Esperar(1.5);
 }
 
-void Menu_Refazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao, Historico_Operacoes *historico) {
+void Menu_Refazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
+                           Historico_Operacoes *historico) {
     if (Historico_Operacoes_Refazer_Ultima(historico, categorias, quantidade_categorias, colecao)) {
         printf("\n[SUCESSO] Operacao refeita!\n");
     } else {

@@ -45,4 +45,12 @@ Tipo_Partida Partida_Obter_Tipo(const Partida *p);
 
 unsigned long long Partida_Obter_Valor_Centavos(const Partida *p);
 
+int Colecao_Lancamentos_Inserir_Na_Posicao(Colecao_Lancamentos *colecao, Lancamento *l, int posicao);
+
+Lancamento *Colecao_Lancamentos_Remover_Da_Posicao(Colecao_Lancamentos *colecao, int posicao);
+
+Lancamento *Colecao_Lancamentos_Substituir_Na_Posicao(Colecao_Lancamentos *colecao, int posicao, Lancamento *novo);
+
+int Colecao_Lancamentos_Buscar_Posicao_Por_Id(const Colecao_Lancamentos *colecao, int id);
+
 #endif
