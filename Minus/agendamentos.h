@@ -5,5 +5,18 @@
 
 typedef struct Fila_Agendamentos Fila_Agendamentos;
 
+Fila_Agendamentos *Fila_Agendamentos_Criar(void);
+
+void Fila_Agendamentos_Destruir(Fila_Agendamentos *fila);
+
+int Fila_Agendamentos_Enfileirar(Fila_Agendamentos *fila, Lancamento *lancamento);
+
+Lancamento *Fila_Agendamentos_Desenfileirar(Fila_Agendamentos *fila);
+
+Lancamento *Fila_Agendamentos_Inicio(const Fila_Agendamentos *fila);
+
+int Fila_Agendamentos_Obter_Quantidade(const Fila_Agendamentos *fila);
+
+Lancamento *Fila_Agendamentos_Obter_Indice(const Fila_Agendamentos *fila, int indice);
 
 #endif

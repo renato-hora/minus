@@ -2,6 +2,7 @@
 #include "lancamentos.h"
 #include "interface.h"
 #include "historico.h"
+#include "agendamentos.h"
 
 
 int main(void) {
@@ -15,12 +16,16 @@ int main(void) {
 
     Colecao_Lancamentos *colecao = Colecao_Lancamentos_Criar();
     Historico_Operacoes *historico = Historico_Operacoes_Criar();
+    Fila_Agendamentos *agendamentos = Fila_Agendamentos_Criar();
+    char data_atual[20];
+    Obter_Data_Hora_Atual(data_atual, sizeof(data_atual));
 
     int rodando = CONTINUAR;
     while (rodando) {
-        rodando = Menu_Principal(categorias, colecao, historico);
+        rodando = Menu_Principal(categorias, colecao, historico, agendamentos, data_atual);
     }
 
+    Fila_Agendamentos_Destruir(agendamentos);
     Historico_Operacoes_Destruir(historico);
     for (int i = 0; i < 5; i++) {
         Conta_Destruir(categorias[i]);
