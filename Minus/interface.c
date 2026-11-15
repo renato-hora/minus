@@ -35,13 +35,14 @@ void Obter_Data_Hora_Atual(char *destino, size_t tamanho) {
 int Ler_Data(char *destino, size_t tamanho) {
     char buffer[20];
     int ano = 0, mes = 0, dia = 0;
+    char lixo = '\0';
     printf("Data (AAAA/MM/DD): ");
     if (scanf(" %19s", buffer) != 1) {
         Limpar_Buffer();
         return 0;
     }
     Limpar_Buffer();
-    if (sscanf(buffer, "%d/%d/%d", &ano, &mes, &dia) != 3) {
+    if (sscanf(buffer, "%d/%d/%d%c", &ano, &mes, &dia, &lixo) != 3) {
         return 0;
     }
     if (ano < 1900 || ano > 2100 || mes < 1 || mes > 12) {
@@ -62,21 +63,36 @@ int Ler_Valor_Centavos(unsigned long long *centavos_out) {
     long long reais = 0, centavos = 0;
     char buffer[64];
     printf("Valor (R$ ex: 120.00): ");
-    if (scanf(" %63s", buffer) != 1) return 0;
+    if (scanf(" %63s", buffer) != 1) {
+        Limpar_Buffer();
+        return 0;
+    }
     Limpar_Buffer();
 
-    if (buffer[0] == '-') return 0;
+    if (buffer[0] == '-' || buffer[0] == '\0') return 0;
+
+    int qtd_separadores = 0;
+    for (size_t i = 0; buffer[i] != '\0'; i++) {
+        if (buffer[i] == ',' || buffer[i] == '.') {
+            qtd_separadores++;
+            if (qtd_separadores > 1) return 0;
+        } else if (buffer[i] < '0' || buffer[i] > '9') {
+            return 0;
+        }
+    }
 
     char *ponto = strchr(buffer, ',');
     if (ponto) *ponto = '.';
     ponto = strchr(buffer, '.');
 
     if (ponto) {
+        if (ponto == buffer || *(ponto + 1) == '\0') return 0;
         *ponto = '\0';
         reais = atoll(buffer);
         char *cent_str = ponto + 1;
+        if (strlen(cent_str) > 2) return 0;
         if (strlen(cent_str) == 1) centavos = (cent_str[0] - '0') * 10;
-        else if (strlen(cent_str) >= 2) centavos = (cent_str[0] - '0') * 10 + (cent_str[1] - '0');
+        else if (strlen(cent_str) == 2) centavos = (cent_str[0] - '0') * 10 + (cent_str[1] - '0');
     } else {
         reais = atoll(buffer);
     }
@@ -120,11 +136,25 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
 
             printf("\n--- Criar subconta em '%s' ---\n", Conta_Obter_Nome(raiz));
             printf("Codigo completo (ex: %s.1): ", Conta_Obter_Codigo(raiz));
-            scanf(" %63s", cod_sub);
+            if (scanf(" %63s", cod_sub) != 1) {
+                Limpar_Buffer();
+                continue;
+            }
             Limpar_Buffer();
 
+            const char *cod_raiz = Conta_Obter_Codigo(raiz);
+            size_t tamanho_raiz = strlen(cod_raiz);
+            if (strncmp(cod_sub, cod_raiz, tamanho_raiz) != 0 || cod_sub[tamanho_raiz] != '.') {
+                printf("\n[ERRO] O codigo deve iniciar com '%s.'!\n", cod_raiz);
+                Esperar(1.5);
+                continue;
+            }
+
             printf("Nome da subconta: ");
-            scanf(" %99[^\n]", nome);
+            if (scanf(" %99[^\n]", nome) != 1) {
+                Limpar_Buffer();
+                continue;
+            }
             Limpar_Buffer();
 
             int t;
@@ -152,7 +182,7 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
             strncpy(cod_pai, cod_sub, 63);
             cod_pai[63] = '\0';
             char *ultimo_ponto = strrchr(cod_pai, '.');
-            if (!ultimo_ponto) {
+            if (!ultimo_ponto || *(ultimo_ponto + 1) == '\0') {
                 printf("\n[ERRO] Codigo invalido! Deve possuir formato hierarquico (ex: %s.1).\n",
                        Conta_Obter_Codigo(raiz));
                 Esperar(1.5);
@@ -168,6 +198,12 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias) {
 
             if (!pai) {
                 printf("\n[ERRO] Conta pai ('%s') nao existe!\n", cod_pai);
+                Esperar(1.5);
+                continue;
+            }
+
+            if (Conta_Obter_Tipo(pai) == COM_VALOR) {
+                printf("\n[ERRO] A conta pai '%s' recebe valores diretos e nao pode ter subcontas!\n", cod_pai);
                 Esperar(1.5);
                 continue;
             }
@@ -192,7 +228,10 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
     char data_hora[20], desc[100];
 
     printf("Descricao (ou [0] para voltar): ");
-    scanf(" %99[^\n]", desc);
+    if (scanf(" %99[^\n]", desc) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 
     if (strcmp(desc, "0") == 0) {
@@ -230,7 +269,10 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
         char cod[64];
 
         printf("\nCodigo da Conta (ou [0] para cancelar e voltar): ");
-        scanf(" %63s", cod);
+        if (scanf(" %63s", cod) != 1) {
+            Limpar_Buffer();
+            continue;
+        }
         Limpar_Buffer();
 
         if (strcmp(cod, "0") == 0) {
@@ -311,7 +353,8 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
                     }
                 }
             }
-            Historico_Operacoes_Registrar_Inclusao(historico, l, Colecao_Lancamentos_Obter_Quantidade(colecao) - 1);
+            int pos_inserida = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, Lancamento_Obter_Id(l));
+            Historico_Operacoes_Registrar_Inclusao(historico, l, pos_inserida);
             printf("\n[SUCESSO] Lancamento registrado!\n");
         }
     } else {
@@ -319,7 +362,7 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
         Lancamento_Destruir(l);
     }
     printf("\nPressione [0] e Enter para voltar: ");
-    int v;
+    int v = 0;
     scanf("%d", &v);
     Limpar_Buffer();
 }
@@ -384,7 +427,10 @@ void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colec
 
     char desc[100];
     printf("Nova descricao: ");
-    scanf(" %99[^\n]", desc);
+    if (scanf(" %99[^\n]", desc) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 
     Lancamento *novo = Lancamento_Criar(Lancamento_Obter_Id(antigo), Lancamento_Obter_Data_Hora(antigo), desc);
@@ -398,7 +444,10 @@ void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colec
     while (continuar) {
         char cod[64];
         printf("\nCodigo da Conta (ou [0] para cancelar): ");
-        scanf(" %63s", cod);
+        if (scanf(" %63s", cod) != 1) {
+            Limpar_Buffer();
+            continue;
+        }
         Limpar_Buffer();
 
         if (strcmp(cod, "0") == 0) {
@@ -600,10 +649,12 @@ void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
     } else {
         for (int i = 0; i < total; i++) {
             Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
+            if (!l) continue;
             printf("ID: %d | Data: %s | Desc: %s\n",
                    Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l), Lancamento_Obter_Descricao(l));
             for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
                 Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+                if (!p) continue;
                 printf("   [%s] Conta: %s | Valor: R$ %.2f\n",
                        (Partida_Obter_Tipo(p) == DEBITO) ? "DEBITO" : "CREDITO",
                        Partida_Obter_Codigo_Conta(p),
@@ -621,10 +672,14 @@ void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
 void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
     Limpar_Tela();
     printf("================ PLANO DE CONTAS E SALDOS ================\n\n");
+    long long saldo_total_centavos = 0;
     for (int i = 0; i < quantidade_categorias; i++) {
         Conta_Exibir_Hierarquia(categorias[i], 0);
+        saldo_total_centavos += Conta_Calcular_Saldo_Centavos(categorias[i]);
         printf("\n");
     }
+    printf("==========================================================\n");
+    printf("SALDO TOTAL: R$ %.2f\n\n", saldo_total_centavos / 100.0);
     printf("Pressione [0] e Enter para voltar: ");
     int v;
     scanf("%d", &v);
@@ -698,7 +753,8 @@ void Menu_Avancar_Data(Conta **categorias, int quantidade_categorias, Colecao_La
                 }
             }
         }
-        Historico_Operacoes_Registrar_Efetivacao(historico, efetivado, Colecao_Lancamentos_Obter_Quantidade(colecao) - 1);
+        int pos_efetivada = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, Lancamento_Obter_Id(efetivado));
+        Historico_Operacoes_Registrar_Efetivacao(historico, efetivado, pos_efetivada);
         efetivados++;
     }
     printf("\n[SUCESSO] Data atualizada para %.10s!\n", data_atual);
