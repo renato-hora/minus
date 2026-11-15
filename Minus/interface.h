@@ -28,16 +28,16 @@ void Menu_Registrar_Lancamento(Conta **categorias, int quantidade_categorias, Co
                                const char *data_atual);
 
 void Menu_Editar_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
-                            Historico_Operacoes *historico);
+                            Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Remover_Lancamento(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
-                             Historico_Operacoes *historico);
+                             Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Desfazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
-                            Historico_Operacoes *historico);
+                            Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Refazer_Operacao(Conta **categorias, int quantidade_categorias, Colecao_Lancamentos *colecao,
-                           Historico_Operacoes *historico);
+                           Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao);
 

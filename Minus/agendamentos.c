@@ -107,3 +107,63 @@ Lancamento *Fila_Agendamentos_Obter_Indice(const Fila_Agendamentos *fila, int in
     }
     return atual->lancamento;
 }
+
+int Fila_Agendamentos_Buscar_Posicao_Por_Id(const Fila_Agendamentos *fila, int id) {
+    if (fila == NULL) {
+        return -1;
+    }
+    No_Agendamento *atual = fila->inicio;
+    int posicao = 0;
+    while (atual != NULL) {
+        if (Lancamento_Obter_Id(atual->lancamento) == id) {
+            return posicao;
+        }
+        atual = atual->proximo;
+        posicao++;
+    }
+    return -1;
+}
+
+Lancamento *Fila_Agendamentos_Remover_Da_Posicao(Fila_Agendamentos *fila, int posicao) {
+    if (fila == NULL || posicao < 0 || posicao >= fila->quantidade) {
+        return NULL;
+    }
+    No_Agendamento *atual = fila->inicio;
+    No_Agendamento *anterior = NULL;
+    for (int i = 0; i < posicao; i++) {
+        anterior = atual;
+        atual = atual->proximo;
+    }
+    if (anterior == NULL) {
+        fila->inicio = atual->proximo;
+    } else {
+        anterior->proximo = atual->proximo;
+    }
+    Lancamento *lancamento = atual->lancamento;
+    free(atual);
+    fila->quantidade--;
+    return lancamento;
+}
+
+int Fila_Agendamentos_Remover_Lancamento(Fila_Agendamentos *fila, const Lancamento *lancamento) {
+    if (fila == NULL || fila->inicio == NULL || lancamento == NULL) {
+        return 0;
+    }
+    No_Agendamento *atual = fila->inicio;
+    No_Agendamento *anterior = NULL;
+    while (atual != NULL) {
+        if (atual->lancamento == lancamento) {
+            if (anterior == NULL) {
+                fila->inicio = atual->proximo;
+            } else {
+                anterior->proximo = atual->proximo;
+            }
+            free(atual);
+            fila->quantidade--;
+            return 1;
+        }
+        anterior = atual;
+        atual = atual->proximo;
+    }
+    return 0;
+}
