@@ -29,16 +29,16 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
                                const char *data_atual);
 
 void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
-                            Historico_Operacoes *historico);
+                            Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Remover_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
-                             Historico_Operacoes *historico);
+                             Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Desfazer_Operacao(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
-                            Historico_Operacoes *historico);
+                            Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Refazer_Operacao(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
-                           Historico_Operacoes *historico);
+                           Historico_Operacoes *historico, Fila_Agendamentos *agendamentos);
 
 void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao);
 

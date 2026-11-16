@@ -19,4 +19,10 @@ int Fila_Agendamentos_Obter_Quantidade(const Fila_Agendamentos *fila);
 
 Lancamento *Fila_Agendamentos_Obter_Indice(const Fila_Agendamentos *fila, int indice);
 
+int Fila_Agendamentos_Buscar_Posicao_Por_Id(const Fila_Agendamentos *fila, int id);
+
+Lancamento *Fila_Agendamentos_Remover_Da_Posicao(Fila_Agendamentos *fila, int posicao);
+
+int Fila_Agendamentos_Remover_Lancamento(Fila_Agendamentos *fila, const Lancamento *lancamento);
+
 #endif

@@ -19,10 +19,18 @@ struct Lancamento {
     char *descricao;
 };
 
+typedef struct No_Lancamento {
+    Lancamento *lancamento;
+    struct No_Lancamento *anterior;
+    struct No_Lancamento *proximo;
+} No_Lancamento;
+
 struct Colecao_Lancamentos {
+    No_Lancamento *inicio;
+    No_Lancamento *fim;
+    No_Lancamento *cache_no;
+    int cache_indice;
     int quantidade;
-    int capacidade;
-    Lancamento **itens;
 };
 
 Partida *Partida_Criar(const char *codigo_conta, Tipo_Partida tipo, unsigned long long valor_centavos) {
@@ -92,36 +100,86 @@ void Lancamento_Destruir(Lancamento *l) {
 Colecao_Lancamentos *Colecao_Lancamentos_Criar(void) {
     Colecao_Lancamentos *c = (Colecao_Lancamentos *) malloc(sizeof(struct Colecao_Lancamentos));
     if (!c) return NULL;
-    c->itens = NULL;
+    c->inicio = NULL;
+    c->fim = NULL;
+    c->cache_no = NULL;
+    c->cache_indice = -1;
     c->quantidade = 0;
-    c->capacidade = 0;
     return c;
 }
 
 int Colecao_Lancamentos_Adicionar(Colecao_Lancamentos *c, Lancamento *l) {
     if (!c || !l) return 0;
-    if (c->quantidade == c->capacidade) {
-        int nova_cap = (c->capacidade == 0) ? 4 : c->capacidade * 2;
-        Lancamento **temp = (Lancamento **) realloc(c->itens, nova_cap * sizeof(Lancamento *));
-        if (!temp) return 0;
-        c->itens = temp;
-        c->capacidade = nova_cap;
+    No_Lancamento *novo = (No_Lancamento *) malloc(sizeof(No_Lancamento));
+    if (!novo) return 0;
+    novo->lancamento = l;
+    novo->anterior = NULL;
+    novo->proximo = NULL;
+
+    No_Lancamento *atual = c->fim;
+    while (atual != NULL && strcmp(l->data_hora, atual->lancamento->data_hora) < 0) {
+        atual = atual->anterior;
     }
-    c->itens[c->quantidade++] = l;
+
+    if (atual == NULL) {
+        novo->proximo = c->inicio;
+        if (c->inicio != NULL) c->inicio->anterior = novo;
+        else c->fim = novo;
+        c->inicio = novo;
+    } else {
+        novo->proximo = atual->proximo;
+        novo->anterior = atual;
+        if (atual->proximo != NULL) atual->proximo->anterior = novo;
+        else c->fim = novo;
+        atual->proximo = novo;
+    }
+
+    c->cache_no = NULL;
+    c->cache_indice = -1;
+    c->quantidade++;
     return 1;
 }
 
 void Colecao_Lancamentos_Destruir(Colecao_Lancamentos *c) {
     if (!c) return;
-    for (int i = 0; i < c->quantidade; i++) Lancamento_Destruir(c->itens[i]);
-    free(c->itens);
+    No_Lancamento *atual = c->inicio;
+    while (atual != NULL) {
+        No_Lancamento *proximo = atual->proximo;
+        Lancamento_Destruir(atual->lancamento);
+        free(atual);
+        atual = proximo;
+    }
     free(c);
 }
 
 int Colecao_Lancamentos_Obter_Quantidade(const Colecao_Lancamentos *c) { return c ? c->quantidade : 0; }
 
 Lancamento *Colecao_Lancamentos_Obter_Indice(const Colecao_Lancamentos *c, int i) {
-    return (c && i >= 0 && i < c->quantidade) ? c->itens[i] : NULL;
+    if (!c || i < 0 || i >= c->quantidade) return NULL;
+
+    Colecao_Lancamentos *mut = (Colecao_Lancamentos *) c;
+    No_Lancamento *atual = NULL;
+    int idx = 0;
+
+    if (mut->cache_no != NULL && mut->cache_indice == i) {
+        return mut->cache_no->lancamento;
+    } else if (mut->cache_no != NULL && mut->cache_indice + 1 == i) {
+        atual = mut->cache_no->proximo;
+        idx = i;
+    } else if (mut->cache_no != NULL && mut->cache_indice - 1 == i) {
+        atual = mut->cache_no->anterior;
+        idx = i;
+    } else if (i <= c->quantidade / 2) {
+        atual = c->inicio;
+        for (idx = 0; idx < i && atual != NULL; idx++) atual = atual->proximo;
+    } else {
+        atual = c->fim;
+        for (idx = c->quantidade - 1; idx > i && atual != NULL; idx--) atual = atual->anterior;
+    }
+
+    mut->cache_no = atual;
+    mut->cache_indice = (atual != NULL) ? idx : -1;
+    return atual ? atual->lancamento : NULL;
 }
 
 int Lancamento_Obter_Id(const Lancamento *l) { return l ? l->id : 0; }
@@ -139,42 +197,74 @@ unsigned long long Partida_Obter_Valor_Centavos(const Partida *p) { return p ? p
 
 int Colecao_Lancamentos_Inserir_Na_Posicao(Colecao_Lancamentos *c, Lancamento *l, int posicao) {
     if (!c || !l || posicao < 0 || posicao > c->quantidade) return 0;
-    if (c->quantidade == c->capacidade) {
-        int nova_cap = (c->capacidade == 0) ? 4 : c->capacidade * 2;
-        Lancamento **temp = (Lancamento **) realloc(c->itens, nova_cap * sizeof(Lancamento *));
-        if (!temp) return 0;
-        c->itens = temp;
-        c->capacidade = nova_cap;
+    No_Lancamento *novo = (No_Lancamento *) malloc(sizeof(No_Lancamento));
+    if (!novo) return 0;
+    novo->lancamento = l;
+    novo->anterior = NULL;
+    novo->proximo = NULL;
+
+    if (posicao == 0) {
+        novo->proximo = c->inicio;
+        if (c->inicio != NULL) c->inicio->anterior = novo;
+        else c->fim = novo;
+        c->inicio = novo;
+    } else if (posicao == c->quantidade) {
+        novo->anterior = c->fim;
+        if (c->fim != NULL) c->fim->proximo = novo;
+        else c->inicio = novo;
+        c->fim = novo;
+    } else {
+        No_Lancamento *atual = c->inicio;
+        for (int i = 0; i < posicao; i++) atual = atual->proximo;
+        novo->proximo = atual;
+        novo->anterior = atual->anterior;
+        atual->anterior->proximo = novo;
+        atual->anterior = novo;
     }
-    for (int i = c->quantidade; i > posicao; i--) {
-        c->itens[i] = c->itens[i - 1];
-    }
-    c->itens[posicao] = l;
+
+    c->cache_no = NULL;
+    c->cache_indice = -1;
     c->quantidade++;
     return 1;
 }
 
 Lancamento *Colecao_Lancamentos_Remover_Da_Posicao(Colecao_Lancamentos *c, int posicao) {
     if (!c || posicao < 0 || posicao >= c->quantidade) return NULL;
-    Lancamento *removido = c->itens[posicao];
-    for (int i = posicao; i < c->quantidade - 1; i++) {
-        c->itens[i] = c->itens[i + 1];
-    }
+    No_Lancamento *atual = c->inicio;
+    for (int i = 0; i < posicao; i++) atual = atual->proximo;
+    if (atual == NULL) return NULL;
+
+    if (atual->anterior != NULL) atual->anterior->proximo = atual->proximo;
+    else c->inicio = atual->proximo;
+
+    if (atual->proximo != NULL) atual->proximo->anterior = atual->anterior;
+    else c->fim = atual->anterior;
+
+    Lancamento *removido = atual->lancamento;
+    free(atual);
+    c->cache_no = NULL;
+    c->cache_indice = -1;
     c->quantidade--;
     return removido;
 }
 
 Lancamento *Colecao_Lancamentos_Substituir_Na_Posicao(Colecao_Lancamentos *c, int posicao, Lancamento *novo) {
     if (!c || !novo || posicao < 0 || posicao >= c->quantidade) return NULL;
-    Lancamento *anterior = c->itens[posicao];
-    c->itens[posicao] = novo;
+    No_Lancamento *atual = c->inicio;
+    for (int i = 0; i < posicao; i++) atual = atual->proximo;
+    Lancamento *anterior = atual->lancamento;
+    atual->lancamento = novo;
     return anterior;
 }
 
 int Colecao_Lancamentos_Buscar_Posicao_Por_Id(const Colecao_Lancamentos *c, int id) {
     if (!c) return -1;
-    for (int i = 0; i < c->quantidade; i++) {
-        if (c->itens[i]->id == id) return i;
+    No_Lancamento *atual = c->inicio;
+    int i = 0;
+    while (atual != NULL) {
+        if (atual->lancamento->id == id) return i;
+        atual = atual->proximo;
+        i++;
     }
     return -1;
 }

@@ -4,7 +4,11 @@
 typedef enum {
     OPERACAO_INCLUSAO,
     OPERACAO_EDICAO,
-    OPERACAO_REMOCAO
+    OPERACAO_REMOCAO,
+    OPERACAO_INCLUSAO_AGENDAMENTO,
+    OPERACAO_EDICAO_AGENDAMENTO,
+    OPERACAO_REMOCAO_AGENDAMENTO,
+    OPERACAO_EFETIVACAO_AGENDAMENTO
 } Tipo_Operacao_Historico;
 
 typedef struct {
@@ -71,7 +75,9 @@ static int Desempilhar_Operacao(Pilha_Operacoes *pilha,
 static void Limpar_Pilha_Desfazer(Pilha_Operacoes *pilha) {
     for (int i = 0; i < pilha->quantidade; i++) {
         if (pilha->itens[i].tipo == OPERACAO_REMOCAO ||
-            pilha->itens[i].tipo == OPERACAO_EDICAO) {
+            pilha->itens[i].tipo == OPERACAO_EDICAO ||
+            pilha->itens[i].tipo == OPERACAO_REMOCAO_AGENDAMENTO ||
+            pilha->itens[i].tipo == OPERACAO_EDICAO_AGENDAMENTO) {
             Lancamento_Destruir(pilha->itens[i].lancamento_anterior);
         }
     }
@@ -81,7 +87,9 @@ static void Limpar_Pilha_Desfazer(Pilha_Operacoes *pilha) {
 static void Limpar_Pilha_Refazer(Pilha_Operacoes *pilha) {
     for (int i = 0; i < pilha->quantidade; i++) {
         if (pilha->itens[i].tipo == OPERACAO_INCLUSAO ||
-            pilha->itens[i].tipo == OPERACAO_EDICAO) {
+            pilha->itens[i].tipo == OPERACAO_EDICAO ||
+            pilha->itens[i].tipo == OPERACAO_INCLUSAO_AGENDAMENTO ||
+            pilha->itens[i].tipo == OPERACAO_EDICAO_AGENDAMENTO) {
             Lancamento_Destruir(pilha->itens[i].lancamento_novo);
         }
     }
@@ -152,9 +160,60 @@ void Historico_Operacoes_Registrar_Remocao(Historico_Operacoes *historico,
     Empilhar_Operacao(&historico->pilha_desfazer, registro);
 }
 
+void Historico_Operacoes_Registrar_Inclusao_Agendamento(Historico_Operacoes *historico,
+                                                        Lancamento *lancamento_criado) {
+    if (!historico || !lancamento_criado)
+        return;
+    Limpar_Pilha_Refazer(&historico->pilha_refazer);
+    Registro_Operacao registro = {
+        OPERACAO_INCLUSAO_AGENDAMENTO, -1, NULL,
+        lancamento_criado
+    };
+    Empilhar_Operacao(&historico->pilha_desfazer, registro);
+}
+
+void Historico_Operacoes_Registrar_Edicao_Agendamento(Historico_Operacoes *historico,
+                                                      Lancamento *lancamento_anterior,
+                                                      Lancamento *lancamento_atualizado) {
+    if (!historico || !lancamento_anterior || !lancamento_atualizado)
+        return;
+    Limpar_Pilha_Refazer(&historico->pilha_refazer);
+    Registro_Operacao registro = {
+        OPERACAO_EDICAO_AGENDAMENTO, -1,
+        lancamento_anterior, lancamento_atualizado
+    };
+    Empilhar_Operacao(&historico->pilha_desfazer, registro);
+}
+
+void Historico_Operacoes_Registrar_Remocao_Agendamento(Historico_Operacoes *historico,
+                                                       Lancamento *lancamento_removido) {
+    if (!historico || !lancamento_removido)
+        return;
+    Limpar_Pilha_Refazer(&historico->pilha_refazer);
+    Registro_Operacao registro = {
+        OPERACAO_REMOCAO_AGENDAMENTO, -1,
+        lancamento_removido, NULL
+    };
+    Empilhar_Operacao(&historico->pilha_desfazer, registro);
+}
+
+void Historico_Operacoes_Registrar_Efetivacao(Historico_Operacoes *historico,
+                                              Lancamento *lancamento_efetivado,
+                                              int posicao_colecao) {
+    if (!historico || !lancamento_efetivado)
+        return;
+    Limpar_Pilha_Refazer(&historico->pilha_refazer);
+    Registro_Operacao registro = {
+        OPERACAO_EFETIVACAO_AGENDAMENTO, posicao_colecao,
+        NULL, lancamento_efetivado
+    };
+    Empilhar_Operacao(&historico->pilha_desfazer, registro);
+}
+
 int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
                                         const Tabela_Contas *tabela,
-                                        Colecao_Lancamentos *colecao) {
+                                        Colecao_Lancamentos *colecao,
+                                        Fila_Agendamentos *agendamentos) {
     if (!historico || !colecao)
         return 0;
     Registro_Operacao registro;
@@ -182,6 +241,39 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
                                      registro.lancamento_anterior, 0);
         Colecao_Lancamentos_Substituir_Na_Posicao(
             colecao, registro.posicao_colecao, registro.lancamento_anterior);
+    } else if (registro.tipo == OPERACAO_INCLUSAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Remover_Lancamento(agendamentos, registro.lancamento_novo)) {
+            Empilhar_Operacao(&historico->pilha_desfazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_REMOCAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_anterior)) {
+            Empilhar_Operacao(&historico->pilha_desfazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_EDICAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Remover_Lancamento(agendamentos, registro.lancamento_novo)) {
+            Empilhar_Operacao(&historico->pilha_desfazer, registro);
+            return 0;
+        }
+        if (!Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_anterior)) {
+            Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_novo);
+            Empilhar_Operacao(&historico->pilha_desfazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_EFETIVACAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_novo)) {
+            Empilhar_Operacao(&historico->pilha_desfazer, registro);
+            return 0;
+        }
+        Colecao_Lancamentos_Remover_Da_Posicao(colecao,
+                                               registro.posicao_colecao);
+        Recalcular_Saldos_Lancamento(tabela,
+                                     registro.lancamento_novo, 1);
     }
 
     Empilhar_Operacao(&historico->pilha_refazer, registro);
@@ -190,7 +282,8 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
 
 int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico,
                                        const Tabela_Contas *tabela,
-                                       Colecao_Lancamentos *colecao) {
+                                       Colecao_Lancamentos *colecao,
+                                       Fila_Agendamentos *agendamentos) {
     if (!historico || !colecao)
         return 0;
     Registro_Operacao registro;
@@ -217,6 +310,43 @@ int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico,
                                      registro.lancamento_novo, 0);
         Colecao_Lancamentos_Substituir_Na_Posicao(
             colecao, registro.posicao_colecao, registro.lancamento_novo);
+    } else if (registro.tipo == OPERACAO_INCLUSAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_novo)) {
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_REMOCAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Remover_Lancamento(agendamentos, registro.lancamento_anterior)) {
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_EDICAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Remover_Lancamento(agendamentos, registro.lancamento_anterior)) {
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+        if (!Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_novo)) {
+            Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_anterior);
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+    } else if (registro.tipo == OPERACAO_EFETIVACAO_AGENDAMENTO) {
+        if (!agendamentos ||
+            !Fila_Agendamentos_Remover_Lancamento(agendamentos, registro.lancamento_novo)) {
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+        if (!Colecao_Lancamentos_Inserir_Na_Posicao(
+            colecao, registro.lancamento_novo, registro.posicao_colecao)) {
+            Fila_Agendamentos_Enfileirar(agendamentos, registro.lancamento_novo);
+            Empilhar_Operacao(&historico->pilha_refazer, registro);
+            return 0;
+        }
+        Recalcular_Saldos_Lancamento(tabela,
+                                     registro.lancamento_novo, 0);
     }
 
     Empilhar_Operacao(&historico->pilha_desfazer, registro);
