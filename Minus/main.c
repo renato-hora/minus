@@ -3,6 +3,7 @@
 #include "interface.h"
 #include "historico.h"
 #include "agendamentos.h"
+#include "busca.h"
 
 
 int main(void) {
@@ -14,6 +15,11 @@ int main(void) {
         Conta_Criar("5", "Patrimonio liquido", SEM_VALOR)
     };
 
+    Tabela_Contas *tabela = Tabela_Contas_Criar(101);
+    for (int i = 0; i < 5; i++) {
+        Tabela_Contas_Inserir(tabela, categorias[i]);
+    }
+
     Colecao_Lancamentos *colecao = Colecao_Lancamentos_Criar();
     Historico_Operacoes *historico = Historico_Operacoes_Criar();
     Fila_Agendamentos *agendamentos = Fila_Agendamentos_Criar();
@@ -22,11 +28,12 @@ int main(void) {
 
     int rodando = CONTINUAR;
     while (rodando) {
-        rodando = Menu_Principal(categorias, colecao, historico, agendamentos, data_atual);
+        rodando = Menu_Principal(categorias, tabela, colecao, historico, agendamentos, data_atual);
     }
 
     Fila_Agendamentos_Destruir(agendamentos);
     Historico_Operacoes_Destruir(historico);
+    Tabela_Contas_Destruir(tabela);
     for (int i = 0; i < 5; i++) {
         Conta_Destruir(categorias[i]);
     }

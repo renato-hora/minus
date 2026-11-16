@@ -25,11 +25,10 @@ struct Historico_Operacoes {
     Pilha_Operacoes pilha_refazer;
 };
 
-static void Recalcular_Saldos_Lancamento(Conta **categorias,
-                                         int quantidade_categorias,
+static void Recalcular_Saldos_Lancamento(const Tabela_Contas *tabela,
                                          const Lancamento *lancamento,
                                          int estornar) {
-    if (!categorias || !lancamento)
+    if (!tabela || !lancamento)
         return;
     int qtd_partidas = Lancamento_Obter_Quantidade_Partidas(lancamento);
     for (int i = 0; i < qtd_partidas; i++) {
@@ -38,14 +37,10 @@ static void Recalcular_Saldos_Lancamento(Conta **categorias,
         if (estornar) {
             tipo = (tipo == DEBITO) ? CREDITO : DEBITO;
         }
-        for (int c = 0; c < quantidade_categorias; c++) {
-            Conta *ct = Conta_Buscar_Subconta(categorias[c],
-                                              Partida_Obter_Codigo_Conta(p));
-            if (ct) {
-                Conta_Atualizar_Saldo(
-                    ct, (long long) Partida_Obter_Valor_Centavos(p), tipo);
-                break;
-            }
+        Conta *ct = Tabela_Contas_Buscar(tabela, Partida_Obter_Codigo_Conta(p));
+        if (ct) {
+            Conta_Atualizar_Saldo(
+                ct, (long long) Partida_Obter_Valor_Centavos(p), tipo);
         }
     }
 }
@@ -158,8 +153,7 @@ void Historico_Operacoes_Registrar_Remocao(Historico_Operacoes *historico,
 }
 
 int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
-                                        Conta **categorias,
-                                        int quantidade_categorias,
+                                        const Tabela_Contas *tabela,
                                         Colecao_Lancamentos *colecao) {
     if (!historico || !colecao)
         return 0;
@@ -170,7 +164,7 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
     if (registro.tipo == OPERACAO_INCLUSAO) {
         Colecao_Lancamentos_Remover_Da_Posicao(colecao,
                                                registro.posicao_colecao);
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 1);
     } else if (registro.tipo == OPERACAO_REMOCAO) {
         if (!Colecao_Lancamentos_Inserir_Na_Posicao(
@@ -179,12 +173,12 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
             Empilhar_Operacao(&historico->pilha_desfazer, registro);
             return 0;
         }
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_anterior, 0);
     } else if (registro.tipo == OPERACAO_EDICAO) {
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 1);
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_anterior, 0);
         Colecao_Lancamentos_Substituir_Na_Posicao(
             colecao, registro.posicao_colecao, registro.lancamento_anterior);
@@ -195,8 +189,7 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
 }
 
 int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico,
-                                       Conta **categorias,
-                                       int quantidade_categorias,
+                                       const Tabela_Contas *tabela,
                                        Colecao_Lancamentos *colecao) {
     if (!historico || !colecao)
         return 0;
@@ -210,17 +203,17 @@ int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico,
             Empilhar_Operacao(&historico->pilha_refazer, registro);
             return 0;
         }
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 0);
     } else if (registro.tipo == OPERACAO_REMOCAO) {
         Colecao_Lancamentos_Remover_Da_Posicao(colecao,
                                                registro.posicao_colecao);
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_anterior, 1);
     } else if (registro.tipo == OPERACAO_EDICAO) {
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_anterior, 1);
-        Recalcular_Saldos_Lancamento(categorias, quantidade_categorias,
+        Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 0);
         Colecao_Lancamentos_Substituir_Na_Posicao(
             colecao, registro.posicao_colecao, registro.lancamento_novo);

@@ -3,6 +3,7 @@
 
 #include "contas.h"
 #include "lancamentos.h"
+#include "busca.h"
 
 typedef struct Historico_Operacoes Historico_Operacoes;
 
@@ -19,10 +20,10 @@ void Historico_Operacoes_Registrar_Edicao(Historico_Operacoes *historico, Lancam
 void Historico_Operacoes_Registrar_Remocao(Historico_Operacoes *historico, Lancamento *lancamento_removido,
                                            int posicao_colecao);
 
-int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico, Conta **categorias, int quantidade_categorias,
+int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico, const Tabela_Contas *tabela,
                                         Colecao_Lancamentos *colecao);
 
-int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico, Conta **categorias, int quantidade_categorias,
+int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico, const Tabela_Contas *tabela,
                                        Colecao_Lancamentos *colecao);
 
 #endif
