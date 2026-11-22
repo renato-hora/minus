@@ -22,7 +22,7 @@ void Limpar_Tela(void) {
 
 void Esperar(double segundos) {
     fflush(stdout);
-    clock_t tempo = clock() + (clock_t)(segundos * CLOCKS_PER_SEC);
+    clock_t tempo = clock() + (clock_t) (segundos * CLOCKS_PER_SEC);
     while (clock() < tempo);
 }
 
@@ -745,7 +745,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[7] Desfazer ultima operacao\n");
     printf("[8] Refazer ultima operacao\n");
     printf("[9] Listar agendamentos\n");
-    printf("[A] Avancar data atual\n\n");
+    printf("[10] Avancar data atual\n\n");
     printf("[0] Desligar o MINUS\n\nOpcao: ");
 
     char opt;
@@ -764,7 +764,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == '7') Menu_Desfazer_Operacao(tabela, colecao, historico, agendamentos);
     else if (opt == '8') Menu_Refazer_Operacao(tabela, colecao, historico, agendamentos);
     else if (opt == '9') Menu_Listar_Agendamentos(agendamentos);
-    else if (opt == 'A' || opt == 'a') Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
+    else if (opt == '10' || opt == '10') Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
     else if (opt == '0') return SAIR;
 
     return CONTINUAR;
