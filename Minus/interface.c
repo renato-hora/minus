@@ -748,24 +748,24 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[10] Avancar data atual\n\n");
     printf("[0] Desligar o MINUS\n\nOpcao: ");
 
-    char opt;
-    if (scanf(" %c", &opt) != 1) {
+    int opt = -1;
+    if (scanf("%d", &opt) != 1) {
         Limpar_Buffer();
         return CONTINUAR;
     }
     Limpar_Buffer();
 
-    if (opt == '1') Menu_Criar_Conta(categorias, 5, tabela);
-    else if (opt == '2') Menu_Registrar_Lancamento(tabela, colecao, historico, agendamentos, data_atual);
-    else if (opt == '3') Menu_Listar_Lancamentos(colecao);
-    else if (opt == '4') Menu_Exibir_Saldo(categorias, 5);
-    else if (opt == '5') Menu_Editar_Lancamento(tabela, colecao, historico, agendamentos);
-    else if (opt == '6') Menu_Remover_Lancamento(tabela, colecao, historico, agendamentos);
-    else if (opt == '7') Menu_Desfazer_Operacao(tabela, colecao, historico, agendamentos);
-    else if (opt == '8') Menu_Refazer_Operacao(tabela, colecao, historico, agendamentos);
-    else if (opt == '9') Menu_Listar_Agendamentos(agendamentos);
-    else if (opt == '10' || opt == '10') Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
-    else if (opt == '0') return SAIR;
+    if (opt == 1) Menu_Criar_Conta(categorias, 5, tabela);
+    else if (opt == 2) Menu_Registrar_Lancamento(tabela, colecao, historico, agendamentos, data_atual);
+    else if (opt == 3) Menu_Listar_Lancamentos(colecao);
+    else if (opt == 4) Menu_Exibir_Saldo(categorias, 5);
+    else if (opt == 5) Menu_Editar_Lancamento(tabela, colecao, historico, agendamentos);
+    else if (opt == 6) Menu_Remover_Lancamento(tabela, colecao, historico, agendamentos);
+    else if (opt == 7) Menu_Desfazer_Operacao(tabela, colecao, historico, agendamentos);
+    else if (opt == 8) Menu_Refazer_Operacao(tabela, colecao, historico, agendamentos);
+    else if (opt == 9) Menu_Listar_Agendamentos(agendamentos);
+    else if (opt == 10) Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
+    else if (opt == 0) return SAIR;
 
     return CONTINUAR;
 }
