@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "interface.h"
+#include "ordenacao.h"
 
 void Limpar_Buffer(void) {
     int c;
@@ -646,7 +647,7 @@ void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
     printf("================ PLANO DE CONTAS E SALDOS ================\n\n");
     long long saldo_total_centavos = 0;
     for (int i = 0; i < quantidade_categorias; i++) {
-        Conta_Exibir_Hierarquia(categorias[i], 0);
+        Ordenacao_Exibir_Hierarquia(categorias[i], 0);
         saldo_total_centavos += Conta_Calcular_Saldo_Centavos(categorias[i]);
         printf("\n");
     }
