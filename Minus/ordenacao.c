@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "ordenacao.h"
 
-static int comparacao_de_contas(const void*a, const void*b){
+static int comparacao_de_contas(const void *a, const void *b) {
     Conta *conta_a = *(Conta **) a;
     Conta *conta_b = *(Conta **) b;
     const char *cod_a = Conta_Obter_Codigo(conta_a);
@@ -11,7 +11,7 @@ static int comparacao_de_contas(const void*a, const void*b){
     char *fim_a;
     char *fim_b;
 
-    while (*cod_a != '\0' && *cod_b != '\0'){
+    while (*cod_a != '\0' && *cod_b != '\0') {
         long num_a = strtol(cod_a, &fim_a, 10);
         long num_b = strtol(cod_b, &fim_b, 10);
 
