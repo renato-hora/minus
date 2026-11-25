@@ -5,6 +5,7 @@
 
 #include "interface.h"
 #include "ordenacao.h"
+#include "extrato.h"
 
 void Limpar_Buffer(void) {
     int c;
