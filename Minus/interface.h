@@ -44,6 +44,8 @@ void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao);
 
 void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias);
 
+void Menu_Extrato(const Tabela_Contas *tabela, const Colecao_Lancamentos *colecao);
+
 void Menu_Listar_Agendamentos(const Fila_Agendamentos *agendamentos);
 
 void Menu_Avancar_Data(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
