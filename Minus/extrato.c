@@ -4,20 +4,20 @@
 
 #include "extrato.h"
 
-typedef struct No_Extrato{
+typedef struct No_Extrato {
     const Lancamento *lancamento;
     struct No_Extrato *anterior;
     struct No_Extrato *proximo;
-}No_Extrato;
+} No_Extrato;
 
-struct Extrato{
+struct Extrato {
     No_Extrato *inicio;
     No_Extrato *fim;
     No_Extrato *atual;
 };
 
-static int Movimentacao_Bancaria (const Lancamento *lancamento, const char *codigo_conta){
-    for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(lancamento); i++){
+static int Movimentacao_Bancaria(const Lancamento *lancamento, const char *codigo_conta) {
+    for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(lancamento); i++) {
 
         Partida *p = Lancamento_Obter_Partida_Indice (lancamento, i);
         if (strcmp(Partida_Obter_Codigo_Conta(p), codigo_conta) == 0)
@@ -27,7 +27,7 @@ static int Movimentacao_Bancaria (const Lancamento *lancamento, const char *codi
     return 0;
 }
 
-Extrato *Extrato_Criar (const Colecao_Lancamentos *colecao, const char *codigo_conta){
+Extrato *Extrato_Criar(const Colecao_Lancamentos *colecao, const char *codigo_conta) {
     Extrato *e = malloc(sizeof(Extrato));
 
     if (e == NULL)
@@ -39,10 +39,10 @@ Extrato *Extrato_Criar (const Colecao_Lancamentos *colecao, const char *codigo_c
 
     int n = Colecao_Lancamentos_Obter_Quantidade(colecao);
 
-    for (int i = 0; i < n; i++){
+    for (int i = 0; i < n; i++) {
         Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
 
-        if (Movimentacao_Bancaria(l, codigo_conta)){
+        if (Movimentacao_Bancaria(l, codigo_conta)) {
             No_Extrato *no = malloc(sizeof(No_Extrato));
 
             if (no == NULL) {
@@ -54,12 +54,11 @@ Extrato *Extrato_Criar (const Colecao_Lancamentos *colecao, const char *codigo_c
             no->proximo = NULL;
             no->anterior = e->fim;
 
-            if (e->fim != NULL)
+            if (e->fim != NULL) {
                 e->fim->proximo = no;
-            
-            else
+            } else {
                 e->inicio = no;
-
+            }
             e->fim = no;
         }
 
@@ -68,10 +67,9 @@ Extrato *Extrato_Criar (const Colecao_Lancamentos *colecao, const char *codigo_c
     e->atual = e->fim;
 
     return e;
-
 }
 
-int Extrato_Avancar (Extrato *e) {
+int Extrato_Avancar(Extrato *e) {
     if (e == NULL || e->atual == NULL || e->atual->proximo == NULL) 
         return 0;
     
@@ -79,7 +77,7 @@ int Extrato_Avancar (Extrato *e) {
     return 1;
 }
 
-int Extrato_Voltar (Extrato *e) {
+int Extrato_Voltar(Extrato *e) {
     if (e == NULL || e->atual == NULL || e->atual->anterior == NULL) 
         return 0;
     
@@ -88,7 +86,7 @@ int Extrato_Voltar (Extrato *e) {
 
 }
 
-const Lancamento *Extrato_Atual (const Extrato *e) {
+const Lancamento *Extrato_Atual(const Extrato *e) {
     if (e == NULL || e->atual == NULL)
         return NULL;
 
@@ -97,13 +95,13 @@ const Lancamento *Extrato_Atual (const Extrato *e) {
 
 }
 
-void Extrato_Destruir (Extrato *e) {
-    if(e == NULL)
+void Extrato_Destruir(Extrato *e) {
+    if (e == NULL)
         return;
 
     No_Extrato *no = e->inicio;
 
-    while (no != NULL){
+    while (no != NULL) {
         No_Extrato *proximo = no->proximo;
 
         free (no);
