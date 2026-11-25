@@ -114,3 +114,44 @@ Este documento detalha exclusivamente as estruturas de dados, otimizações e ro
 ### 4.2. Gestão de Memória (Valgrind) e Compilação C11
 - **Liberação Completa da Lista:** Em `Colecao_Lancamentos_Destruir`, cada nó `No_Lancamento` alocado dinamicamente é percorrido e liberado (`free`) juntamente com o seu respectivo `Lancamento`, mantendo zero vazamentos de memória e zero acessos inválidos no Valgrind.
 - **Compilação Sem Warnings:** Todas as leituras com `scanf` e chamadas de sistema (`system`) verificam explicitamente o valor de retorno, garantindo compilação limpa sem avisos (`-Wunused-result`) sob `gcc -Wall -Wextra -std=c11`.
+
+
+## Histórico de Operações (Desfazer / Refazer)
+
+### (a) Quais estruturas de dados foram escolhidas e para quê
+
+Para implementar o mecanismo de desfazer (*undo*) e refazer (*redo*), foram utilizadas **duas Pilhas Sequenciais Dinâmicas** (`pilha_desfazer` e `pilha_refazer`), encapsuladas na estrutura `Historico_Operacoes` (`historico.h` / `historico.c`).
+
+Cada elemento empilhado é um `Registro_Operacao`, que armazena:
+* O tipo da operação realizada (`INCLUSAO`, `EDICAO`, `REMOCAO`, além das variantes de `AGENDAMENTO` e `EFETIVACAO`);
+* A posição original do lançamento na coleção (`posicao_colecao`);
+* Os ponteiros para o estado anterior (`lancamento_anterior`) e/ou o novo estado (`lancamento_novo`) do lançamento afetado.
+
+**Papel das estruturas e funções principais:**
+* `Historico_Operacoes_Registrar_*` (Inclusão, Edição, Remoção, Agendamento e Efetivação): empilha um novo `Registro_Operacao` no topo de `pilha_desfazer` e limpa completamente a `pilha_refazer`.
+* `Historico_Operacoes_Desfazer_Ultima`: desempilha o registro do topo de `pilha_desfazer`, reverte seus efeitos na coleção de lançamentos e nos saldos das contas via `Recalcular_Saldos_Lancamento`, e empilha esse mesmo registro no topo de `pilha_refazer`.
+* `Historico_Operacoes_Refazer_Ultima`: desempilha o registro do topo de `pilha_refazer`, reaplica a alteração na coleção/fila e nos saldos das contas, e o devolve ao topo de `pilha_desfazer`.
+* `Limpar_Pilha_Desfazer`, `Limpar_Pilha_Refazer` e `Historico_Operacoes_Destruir`: gerenciam o ciclo de vida e a posse de memória dos lançamentos descartados, evitando vazamentos de memória quando registros saem definitivamente do histórico.
+
+---
+
+### (b) Por que elas atendem aos requisitos melhor que as alternativas consideradas
+
+1. **Aderência natural à política LIFO (*Last-In, First-Out*):** O requisito exige que a última operação realizada seja a primeira a ser desfeita, e a última desfeita seja a primeira a ser refeita. A pilha modela essa regra de negócio diretamente pelo acesso exclusivo ao topo, sem necessidade de buscas ou ordenações.
+2. **Vetor dinâmico (`realloc`) vs. Lista Encadeada:** Optou-se por pilhas baseadas em array dinâmico (dobrando a capacidade a partir de 8 posições) em vez de nós encadeados com `malloc` individual. Como operações de desfazer/refazer acontecem em sequência na memória, o array dinâmico evita a sobrecarga de alocar/liberar pequenos nós a cada clique do usuário.
+3. **Armazenamento de deltas/ponteiros vs. Snapshots completos do sistema:** Uma alternativa considerada seria salvar uma cópia inteira da `Colecao_Lancamentos` e dos saldos da `Tabela_Contas` a cada operação. Embora simples de implementar, isso multiplicaria o consumo de memória e tornaria cada registro $O(N)$ no total de lançamentos existentes. Armazenar apenas o `Registro_Operacao` (com os ponteiros para o lançamento alterado e sua posição) permite reverter a operação e recalcular apenas as partidas envolvidas.
+4. **Duas pilhas separadas vs. Lista duplamente encadeada com cursor:** Usar duas pilhas isola os estados passados dos estados futuros, tornando a limpeza do histórico de *redo* (`Limpar_Pilha_Refazer`) uma operação direta de destruição dos ponteiros descartados, sem risco de corromper ponteiros vizinhos em uma lista.
+
+---
+
+### (c) Custo (tempo de execução) das operações principais
+
+Considerando $P$ como o número de partidas dentro de um lançamento (geralmente $P = 2$), $N$ como o número de lançamentos na coleção e $K$ como a quantidade de operações acumuladas nas pilhas:
+
+* **`Empilhar_Operacao` / `Desempilhar_Operacao`:** **$O(1)$ amortizado** para empilhar (devido ao crescimento exponencial da capacidade via `realloc`) e **$O(1)$ no pior caso** para desempilhar.
+* **`Historico_Operacoes_Registrar_*`:** **$O(1)$ amortizado** no caso comum. Quando a `pilha_refazer` contém $M$ operações descartadas, o custo é **$O(M)$** para liberar a memória dos lançamentos órfãos (cada lançamento é destruído no máximo uma vez em todo o ciclo de vida do programa).
+* **`Recalcular_Saldos_Lancamento`:** **$O(P)$**, pois percorre apenas as partidas do lançamento específico e localiza cada conta na `Tabela_Contas` (tabela hash) em $O(1)$ médio.
+* **`Historico_Operacoes_Desfazer_Ultima` e `Historico_Operacoes_Refazer_Ultima`:**
+  * Manipulação das pilhas e recálculo de saldos: **$O(P)$**.
+  * Atualização da estrutura principal: **$O(N)$** no pior caso quando envolve inserir, remover ou substituir por índice na `Colecao_Lancamentos` (lista duplamente encadeada) ou manter a ordem cronológica na `Fila_Agendamentos`.
+* **`Historico_Operacoes_Destruir`:** **$O(K)$**, percorrendo ambas as pilhas uma única vez para liberar os lançamentos que não estão mais referenciados nas estruturas principais.
