@@ -659,6 +659,72 @@ void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
     Limpar_Buffer();
 }
 
+void Menu_Extrato(const Tabela_Contas *tabela, const Colecao_Lancamentos *colecao) {
+    char codigo[64];
+
+    Limpar_Tela();
+    printf("================ EXTRATO DA CONTA ================\n\n");
+    printf("Codigo da conta: ");
+    if (scanf("%63s", codigo) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    if (Tabela_Contas_Buscar(tabela, codigo) == NULL) {
+        printf("\n[ERRO] Conta nao encontrada.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Extrato *ext = Extrato_Criar(colecao, codigo);
+
+    if (ext == NULL || Extrato_Atual(ext) == NULL) {
+        printf("\n[AVISO] Essa conta nao tem movimentacoes.\n");
+        Extrato_Destruir(ext);
+        Esperar(1.5);
+        return;
+    }
+
+    char opcao = ' ';
+    while (opcao != '0') {
+        Limpar_Tela();
+        printf("================ EXTRATO: %s ================\n\n", codigo);
+
+        const Lancamento *l = Extrato_Atual(ext);
+        printf("\033[5m>\033[0m ID: %d | Data: %s | Desc: %s\n",
+               Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l),
+               Lancamento_Obter_Descricao(l));
+
+        for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
+            Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+            if (!p) continue;
+            printf("   [%s] Conta: %s | Valor: R$ %.2f\n",
+                   (Partida_Obter_Tipo(p) == DEBITO) ? "DEBITO" : "CREDITO",
+                   Partida_Obter_Codigo_Conta(p),
+                   Partida_Obter_Valor_Centavos(p) / 100.0);
+        }
+
+        printf("\n[p] Anterior (mais antigo)  [n] Proximo (mais recente)  [0] Voltar\nOpcao: ");
+        if (scanf(" %c", &opcao) != 1) opcao = '0';
+        Limpar_Buffer();
+
+        if (opcao == 'n') {
+            if (!Extrato_Avancar(ext)) {
+                printf("\n[AVISO] Este ja e o lancamento mais recente.\n");
+                Esperar(1.0);
+            }
+        } else if (opcao == 'p') {
+            if (!Extrato_Voltar(ext)) {
+                printf("\n[AVISO] Este ja e o lancamento mais antigo.\n");
+                Esperar(1.0);
+            }
+        }
+    }
+
+    Extrato_Destruir(ext);
+}
+
 void Menu_Listar_Agendamentos(const Fila_Agendamentos *agendamentos) {
     Limpar_Tela();
     printf("================ LANCAMENTOS AGENDADOS ================\n\n");
@@ -746,7 +812,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[7] Desfazer ultima operacao\n");
     printf("[8] Refazer ultima operacao\n");
     printf("[9] Listar agendamentos\n");
-    printf("[10] Avancar data atual\n\n");
+    printf("[10] Avancar data atual\n");
+    printf("[11] Extrato de uma conta\n\n");
     printf("[0] Desligar o MINUS\n\nOpcao: ");
 
     int opt = -1;
@@ -766,6 +833,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 8) Menu_Refazer_Operacao(tabela, colecao, historico, agendamentos);
     else if (opt == 9) Menu_Listar_Agendamentos(agendamentos);
     else if (opt == 10) Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
+    else if (opt == 11) Menu_Extrato(tabela, colecao);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;
