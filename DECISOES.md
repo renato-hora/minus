@@ -1,171 +1,116 @@
-# Decisões de Estruturas de Dados e Análise de Complexidade (Big-O) — Fase 1
+# Decisões de Estruturas de Dados e Análise de Complexidade (Big-O) — Fase 2
 
-Este documento detalha exclusivamente as estruturas de dados escolhidas para a Fase 1 do sistema, a análise da sua complexidade temporal e espacial em **Big-O Notation ($\mathcal{O}$)**, e a razão do uso das funções, estruturas de dados, etc., e a organização modular do código-fonte.
+Este documento detalha exclusivamente as estruturas de dados, otimizações e rotinas de validação implementadas por nossa parte na Fase 2 do sistema, a análise da sua complexidade temporal e espacial em **Big-O Notation ($\mathcal{O}$)**, a razão do uso das funções e o impacto na organização modular do código-fonte.
 
 ---
 
 ## 1. Mapeamento das Estruturas de Dados e Notação Big-O
 
-### 1.1. Árvore N-ária (`struct Conta`)
-* **Aplicação:** Representação hierárquica do plano de contas (Pai $\rightarrow$ Filho $\rightarrow$ Neto).
-* **Organização em Memória:** Cada nó contém um vetor dinâmico de ponteiros (`Conta **contas_filhas`) para os seus nós inferiores.
+### 1.1. Lista Duplamente Encadeada Ordenada (`struct Colecao_Lancamentos` e `No_Lancamento`)
+- **Aplicação:** Armazenamento em ordem cronológica dos lançamentos efetivados (`lancamentos.c`), suportando lançamentos na data atual e lançamentos retroativos sem deslocar ou copiar registros já existentes.
+- **Organização em Memória:** Cada elemento é encapsulado em um nó (`No_Lancamento`) que guarda o ponteiro para o `Lancamento` e dois ponteiros de encadeamento (`anterior` e `proximo`). A estrutura descritora `Colecao_Lancamentos` mantém ponteiros diretos para os extremos (`inicio` e `fim`) e o contador `quantidade`.
 
 **Análise de Complexidade:**
-* **Inserção de Subconta (`Adicionar_Conta_Filha`):** $\mathcal{O}(1)$ *amortizado*. A alocação no vetor de ponteiros utiliza expansão por duplicação.
-* **Busca por Código (`Buscar_Conta`):** $\mathcal{O}(N)$ no pior caso, onde $N$ é o total de contas. Percorre os nós da árvore sequencialmente até encontrar o código.
-* **Cálculo de Saldo da Subárvore (`Calcular_Saldo_Centavos`):** $\mathcal{O}(K)$ temporal, onde $K$ é o número de nós pertencentes à subárvore consultada ($K \le N$).
-* **Complexidade Espacial Auxiliar:** $\mathcal{O}(H)$ na pilha de chamadas (*call stack*), onde $H$ é a altura máxima da árvore.
+- **Inserção na Data Atual (`Colecao_Lancamentos_Adicionar` — Melhor Caso):** $\mathcal{O}(1)$ temporal. A busca pela posição cronológica inicia pelo ponteiro `fim` e retrocede; como lançamentos correntes possuem data igual ou posterior ao último registro, o encadeamento ocorre imediatamente no final sem percorrer o histórico.
+- **Inserção Retroativa (`Colecao_Lancamentos_Adicionar` — Caso Médio / Pior Caso):** $\mathcal{O}(M)$ temporal para localizar a posição correta via comparação lexicográfica de datas (`strcmp` no formato `AAAA/MM/DD HH:MM:SS`), onde $M$ é o total de lançamentos registrados, e $\mathcal{O}(1)$ para religar os ponteiros vizinhos.
+- **Inserção, Remoção e Substituição por Posição (`Inserir_Na_Posicao`, `Remover_Da_Posicao`, `Substituir_Na_Posicao`):** $\mathcal{O}(1)$ nas extremidades (`0` e `quantidade`) e $\mathcal{O}(M)$ no meio para navegação até o nó, com $\mathcal{O}(1)$ para religamento de ponteiros.
+- **Complexidade Espacial Auxiliar:** $\mathcal{O}(M)$ na Heap para os $M$ nós `No_Lancamento` alocados ($\mathcal{O}(1)$ por inserção).
+- **Justificativa do Uso:** Substitui o vetor dinâmico da Fase 1 porque, em um vetor, inserir um lançamento antigo no início ou no meio exigiria deslocar todos os ponteiros subsequentes ($\mathcal{O}(M)$ cópias em memória). Com a lista duplamente encadeada, a inserção retroativa apenas atualiza os ponteiros `anterior` e `proximo` dos nós adjacentes, sem mover nem copiar nenhum lançamento existente.
 
 ---
 
-### 1.2. Vetores Dinâmicos com Redimensionamento Geométrico
-* **Aplicação:**
-    * Histórico global de lançamentos (`Lancamento *todos_lancamentos`).
-    * Lista de partidas por lançamento (`Partida *partidas`).
-    * Lista de subcontas filhas (`Conta **contas_filhas`).
-* **Estratégia de Expansão:** Sempre que a capacidade do vetor é atingida, a sua dimensão é dobrada (`capacidade * 2`) via `realloc`.
+### 1.2. Cache de Cursor Sequencial e Busca Bidirecional (`cache_no` e `cache_indice`)
+- **Aplicação:** Otimização do acesso indexado na função `Colecao_Lancamentos_Obter_Indice` (`lancamentos.c`), utilizada durante a listagem completa de lançamentos (`Menu_Listar_Lancamentos`) e na geração de identificadores (`Obter_Proximo_Id`).
+- **Organização em Memória:** Dois campos internos na `struct Colecao_Lancamentos`: um ponteiro para o último nó consultado (`No_Lancamento *cache_no`) e o seu índice correspondente (`int cache_indice`).
 
 **Análise de Complexidade:**
-* **Inserção de Elemento:** $\mathcal{O}(1)$ *amortizado*.
-    * *Por que não expandir $+1$ a cada inserção?* A expansão de $1$ em $1$ exigiria copiar todos os elementos anteriores em cada novo registo, resultando numa complexidade acumulada ineficiente de $\mathcal{O}(N^2)$. Dobrando a capacidade, o custo de cópia ocorre apenas em intervalos de potência de 2 ($1, 2, 4, 8, 16\dots$), garantindo custo médio constante por inserção.
-* **Acesso Direto por Índice:** $\mathcal{O}(1)$.
-* **Listagem do Histórico:** $\mathcal{O}(M \times P)$, onde $M$ é o número de lançamentos e $P$ o número de partidas por lançamento.
+- **Acesso Repetido ou Sequencial (`i == cache_indice`, `i == cache_indice + 1` ou `i == cache_indice - 1`):** $\mathcal{O}(1)$ temporal.
+- **Acesso Aleatório (*Cache Miss*):** $\mathcal{O}(M)$ temporal (limitado a no máximo $M/2$ passos). Quando o índice solicitado não é adjacente ao cursor atual, o algoritmo escolhe a extremidade mais próxima: percorre a partir de `inicio` se $i \le M/2$, ou retrocede a partir de `fim` se $i > M/2$.
+- **Listagem Completa do Histórico:** $\mathcal{O}(M \times P)$, onde $M$ é o número de lançamentos e $P$ a quantidade de partidas por lançamento.
+- **Complexidade Espacial Auxiliar:** $\mathcal{O}(1)$ — armazena apenas um ponteiro e um inteiro na estrutura descritora.
+- **Justificativa do Uso:** Resolve o conflito de desempenho entre a lista encadeada e o encapsulamento dos TADs opacos. Como `interface.c` não tem acesso direto aos ponteiros `proximo` e `anterior` da lista, percorre os registros por meio de laços `for` indexados ($i = 0, 1, \dots, M-1$). Sem o cache, cada iteração reiniciaria a travessia desde `inicio`, degradando a listagem para $\mathcal{O}(M^2)$. Funcionando como um marcador de posição, o cache avança um único ponteiro por passo em $\mathcal{O}(1)$ e é invalidado (`cache_no = NULL`, `cache_indice = -1`) em toda inserção ou remoção para evitar acessos a índices desatualizados ou ponteiros liberados.
 
 ---
 
-### 1.3. Pilha Explícita na Heap (`Conta **pilha`)
-* **Aplicação:** Navegação iterativa na árvore dentro da função `Buscar_Conta`.
-* **Organização em Memória:** Um vetor dinâmico de ponteiros alocado na Heap que funciona como uma estrutura LIFO (*Last-In, First-Out*).
+## 2. Funções de Sincronização, Validação e Consolidação
 
-**Análise de Complexidade:**
-* **Empilhar e Desempilhar:** $\mathcal{O}(1)$.
-* **Complexidade Espacial Auxiliar:** $\mathcal{O}(D)$, onde $D$ é a largura/profundidade máxima atingida durante a travessia.
-* **Justificação do Uso:** Substitui a recursão na pesquisa de contas para evitar o risco de *Stack Overflow* (estouro da pilha de chamadas do sistema operativo) em árvores de grande profundidade.
+### 2.1. Sincronização de Índice Cronológico com o Histórico (`Menu_Registrar_Lancamento` e `Menu_Avancar_Data`)
+- **O que faz:** Logo após inserir um lançamento efetivado (ou efetivar um agendamento vencido) na lista cronológica, consulta `Colecao_Lancamentos_Buscar_Posicao_Por_Id` para obter o índice exato onde o registro foi encadeado antes de gravar a operação em `Historico_Operacoes`.
+- **Por que é usada:**
+  1. **Consistência do Desfazer/Refazer:** Como lançamentos retroativos entram no início ou no meio da lista em vez do final, assumir a última posição (`quantidade - 1`) faria com que as operações de **Desfazer** e **Refazer** removessem ou reinserissem lançamentos na posição errada.
+  2. **Separação de Linhas do Tempo:** Mantém a coleção ordenada pela data contábil enquanto as pilhas de histórico preservam a ordem cronológica das ações do usuário.
+- **Complexidade Temporal:** $\mathcal{O}(M)$ — percorre a lista até localizar o identificador recém-inserido.
+- **Complexidade Espacial:** $\mathcal{O}(1)$ — utiliza apenas uma variável inteira auxiliar na *stack*.
+
+---
+
+### 2.2. Função `Ler_Data()` (Validação Estrita de Datas)
+- **O que faz:** Lê a data como texto (`char buffer[20]`), exige comprimento exato de 10 caracteres no formato `AAAA/MM/DD`, detecta caracteres residuais colados via `sscanf("%d/%d/%d%c", ...)` e valida limites de ano (`1900`–`2100`), mês (`1`–`12`) e dias válidos por mês, incluindo anos bissextos.
+- **Por que é usada:**
+  1. **Integridade da Ordenação Cronológica:** Impede que strings malformadas (como `2026/11/14abc`, meses inexistentes ou `29/02` em anos não bissextos) entrem na coleção ou na fila de agendamentos e corrompam a comparação lexicográfica de datas.
+  2. **Robustez de Entrada:** Rejeita qualquer erro de digitação antes de alocar memória ou alterar o estado do sistema.
+- **Complexidade Temporal:** $\mathcal{O}(1)$ — opera sobre um buffer fixo de 20 bytes.
+- **Complexidade Espacial:** $\mathcal{O}(1)$ — alocação estática na *stack*.
 
 ---
 
-## 2. Funções de Controlo de Interface e Ecrã
-
-### 2.1. Função `limpar_tela()`
-* **O que faz:** Executa a limpeza do console (através de comandos de sistema como `system("cls")` / `system("clear")`).
-* **Por que é usada:**
-    1. **Organização Visual:** Impede que o texto de operações anteriores (como listagens antigas ou mensagens de erro já resolvidas) acumule no ecrã.
-    2. **Manutenção do Estado da Interface:** Garante que cada menu ou relatório seja apresentado num ecrã limpo, simulando a navegação de uma aplicação gráfica.
-* **Complexidade Temporal:** $\mathcal{O}(1)$ — invoca uma instrução pontual de limpeza.
-* **Complexidade Espacial:** $\mathcal{O}(1)$ — não aloca memória adicional.
-
-### 2.2. Função `esperar()`
-* **O que faz:** Interrompe temporariamente a execução do programa até que o utilizador coloque uma tecla.
-* **Por que é usada:**
-    1. **Controlo do Tempo de Leitura:** Sem esta pausa, o programa executaria o `limpar_tela()` imediatamente depois de imprimir um relatório ou mensagem de confirmação, fazendo com que a informação desaparecesse antes do usuário conseguir ler.
-    2. **Sincronização de Fluxo:** Cria um ponto de confirmação consciente ("Aperte ENTER para continuar...") entre a visualização dos dados e o regresso ao menu principal.
-* **Complexidade Temporal:** $\mathcal{O}(1)$ — aguarda pela leitura de um único caráter no buffer de entrada.
-* **Complexidade Espacial:** $\mathcal{O}(1)$ — utiliza apenas o buffer de entrada padrão (`stdin`).
-
-### 2.3. Função `Limpar_Buffer()`
-* **O que faz:** Lê e descarta todos os caracteres residuais presentes no buffer de entrada padrão (`stdin`), caractere por caractere, até encontrar uma quebra de linha (`\n`) ou o fim do fluxo de dados (`EOF`).
-* **Por que é usada:**
-    1. **Robustez e Prevenção de Loops Infinitos:** Quando o `scanf` tenta ler um tipo específico (como `%d` para um número inteiro) e o utilizador introduz um tipo inválido (como uma letra), o `scanf` falha e recusa-se a consumir o caractere. Esse caractere inválido fica preso no buffer. Sem a função `Limpar_Buffer`, a próxima iteração do menu tentaria ler o mesmo caractere repetidamente em frações de segundo, resultando num loop infinito.
-    2. **Integridade na Leitura de Strings:** Após leituras numéricas ou leituras de texto com limite de espaço, a quebra de linha (a tecla *Enter* primida pelo utilizador) ou restos de palavras ficam no `stdin`. A limpeza garante que os `scanf` subsequentes (especialmente aqueles baseados em `[^\n]`) iniciem com a memória do teclado totalmente limpa, impedindo que "engulam" lixo de operações anteriores e pulem etapas de cadastro.
-* **Complexidade Temporal:** $\mathcal{O}(C)$, onde $C$ é o número de caracteres residuais atualmente presos no buffer do teclado. Para efeitos práticos e de interação humana, a complexidade é considerada instantânea.
-* **Complexidade Espacial:** $\mathcal{O}(1)$ — aloca estritamente uma única variável primitiva auxiliar (`int c`) na pilha de chamadas (*call stack*), não consumindo memória adicional.
+### 2.3. Função `Ler_Valor_Centavos()` (Validação Caractere a Caractere)
+- **O que faz:** Antes de converter o texto digitado para centavos inteiros (`unsigned long long`), valida toda a string no `buffer[64]`, rejeitando sinais negativos, caracteres não numéricos (ex.: `12.3a`), múltiplos separadores decimais (ex.: `12,34,56`), separadores sem dígitos adjacentes (`.50` ou `120.`) e valores com mais de duas casas decimais (`10.999`).
+- **Por que é usada:**
+  1. **Prevenção de Conversão Parcial:** Evita que funções como `atoll` convertam apenas o prefixo numérico de uma entrada inválida e ignorem letras no meio do número.
+  2. **Preservação da Regra de Ouro:** Garante que somente valores monetários exatos e estritamente positivos componham as partidas de débito e crédito.
+- **Complexidade Temporal:** $\mathcal{O}(1)$ — percorre no máximo 63 caracteres.
+- **Complexidade Espacial:** $\mathcal{O}(1)$ — buffer fixo de 64 bytes na *stack*.
 
 ---
-## 3. Resumo de Complexidade das Estruturas
 
-* **Árvore N-ária (`Conta`):**
-  * **Pesquisa de Nó por Código (`Buscar_Conta`):** Complexidade temporal $\mathcal{O}(N)$ e espacial $\mathcal{O}(1)$.
-  * **Percurso e Agregação de Saldos (`Calcular_Saldo_Centavos`):** Complexidade temporal $\mathcal{O}(V)$ e espacial auxiliar $\mathcal{O}(H)$ *(pilha de recursão)*.
-* **Pilha Explícita (`Conta**`):**
-  * **Operações Push / Pop:** Complexidade temporal $\mathcal{O}(1)$ e espacial auxiliar $\mathcal{O}(D)$ *(memória heap)*.
-* **Vetor Dinâmico (`Lancamento`):**
-  * **Inserção ao Fim:** Complexidade temporal $\mathcal{O}(1)$ *amortizado* e espacial $\mathcal{O}(1)$.
-  * **Leitura Completa de Partidas:** Complexidade temporal $\mathcal{O}(M \times P)$ e espacial $\mathcal{O}(1)$.
-* **Buffer Monetário (`char[64]`):**
-  * **Parsing de Valor Monetário (`Ler_Valor_Centavos`):** Complexidade temporal $\mathcal{O}(1)$ e espacial $\mathcal{O}(1)$ *(stack)*.
-* **Rotinas de Interface (`limpar/esperar`):**
-  * **Limpeza e Pausa de Ecrã:** Complexidade temporal $\mathcal{O}(1)$ e espacial $\mathcal{O}(1)$.
-| **Organização Modular** | Separação do código em arquivos | Sem impacto | Sem impacto |
+### 2.4. Validação de Prefixo Hierárquico (`Menu_Criar_Conta`)
+- **O que faz:** Verifica se o código hierárquico informado inicia exatamente com o código da categoria raiz selecionada seguido de ponto (`strncmp` e `cod_sub[len_raiz] == '.'`) e bloqueia códigos terminados em ponto (ex.: `1.`).
+- **Por que é usada:**
+  1. **Coerência Estrutural da Árvore:** Impede que o usuário selecione uma categoria principal (ex.: `[1] Ativo`) e cadastre uma subconta pertencente a outra raiz (ex.: `2.1`).
+  2. **Prevenção de Códigos Incompletos:** Garante que todo nó filho possua um sufixo válido após o último separador.
+- **Complexidade Temporal:** $\mathcal{O}(1)$ — comparações em strings de tamanho máximo fixo (64 bytes).
+- **Complexidade Espacial:** $\mathcal{O}(1)$ — não aloca memória adicional.
+
+---
+
+### 2.5. Consolidação do Saldo Total (`Menu_Exibir_Saldo`)
+- **O que faz:** Acumula o retorno recursivo de `Conta_Calcular_Saldo_Centavos` das 5 categorias principais em uma variável inteira `long long saldo_total_centavos` e exibe o `SALDO TOTAL` formatado ao final da hierarquia de contas.
+- **Por que é usada:**
+  1. **Visão Consolidada:** Permite visualizar imediatamente o saldo agregado de todas as categorias principais do plano de contas em uma única tela.
+  2. **Precisão Monetária:** Realiza toda a soma em centavos inteiros antes de formatar a saída em reais, evitando erros acumulados de ponto flutuante.
+- **Complexidade Temporal:** $\mathcal{O}(N)$, onde $N$ é o número total de contas nas 5 árvores de categorias.
+- **Complexidade Espacial:** $\mathcal{O}(H)$ auxiliar na pilha de chamadas da recursão, onde $H$ é a altura máxima da árvore.
+
+---
+
+## 3. Resumo de Complexidade das Estruturas e Rotinas (Fase 2)
+
+| Estrutura / Rotina | Operação Principal | Complexidade Temporal | Complexidade Espacial |
+| :--- | :--- | :---: | :---: |
+| **Lista Duplamente Encadeada (`Colecao_Lancamentos`)** | Inserção na data atual (via `fim`) | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+| | Inserção retroativa (busca + religamento) | $\mathcal{O}(M)$ *(busca)* / $\mathcal{O}(1)$ *(ponteiros)* | $\mathcal{O}(1)$ |
+| | Remoção / Substituição por posição | $\mathcal{O}(M)$ *(busca)* / $\mathcal{O}(1)$ *(ponteiros)* | $\mathcal{O}(1)$ |
+| **Cache de Cursor (`cache_no` / `cache_indice`)** | Acesso sequencial por índice | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+| | Acesso aleatório (*cache miss* bidirecional) | $\mathcal{O}(M)$ | $\mathcal{O}(1)$ |
+| | Listagem completa de lançamentos | $\mathcal{O}(M \times P)$ | $\mathcal{O}(1)$ |
+| **Sincronização de Histórico (`Buscar_Posicao_Por_Id`)** | Localização do índice cronológico inserido | $\mathcal{O}(M)$ | $\mathcal{O}(1)$ |
+| **Validações (`Ler_Data` / `Ler_Valor_Centavos`)** | Parsing estrito de data e valor monetário | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+| **Consolidação de Saldos (`Menu_Exibir_Saldo`)** | Exibição hierárquica e Saldo Total | $\mathcal{O}(N)$ | $\mathcal{O}(H)$ *(pilha de recursão)* |
 
 *Legenda:*
-* $N$: Número total de contas na árvore.
-* $V$: Número total de contas na subárvore consultada ($V \le N$).
-* $H$: Altura máxima da árvore.
-* $D$: Profundidade/largura do percurso na pilha.
-* $M$: Total de lançamentos registrados.
-* $P$: Quantidade de partidas por lançamento.
----
-
-
-## 4. Organização Modular do Projeto
-
-### 4.1. Divisão em Módulos
-* **Aplicação:** Separação do código-fonte em arquivos independentes, cada um com uma responsabilidade única.
-* **Organização em Arquivos:** Cada módulo é composto por um par `.h` (interface pública) e `.c` (implementação). As exceções são `tipos.h`, que contém apenas declarações de tipos, e `main.c`, que não possui cabeçalho.
-
-| Módulo | Responsabilidade | Interface pública (`.h`) |
-| :--- | :--- | :--- |
-| **`tipos.h`** | Tipos compartilhados | `struct Conta`, `struct Partida`, `struct Lancamento` e os enums `Estado_Programa`, `Tipo_Conta`, `Tipo_Partida` |
-| **`contas.c / contas.h`** | Árvore N-ária de contas | `Criar_Conta`, `Buscar_Conta`, `Exibir_Saldo`, `Atualizar_Saldos_Lancamento`, `Liberar_Contas` |
-| **`lancamentos.c / lancamentos.h`** | Histórico de lançamentos e partidas | `Registrar_Lancamentos`, `Listar_Lancamentos`, `Liberar_Lancamentos` |
-| **`interface.c / interface.h`** | Menu e rotinas de entrada e saída | `Menu`, `Limpar_Tela`, `Limpar_Buffer`, `Esperar`, `Ler_Valor_Centavos`, `Obter_Data_Hora_Atual` |
-| **`main.c`** | Ponto de entrada | Cria as cinco contas principais, executa o laço do menu e libera a memória |
+- $M$: Total de lançamentos efetivados registrados na coleção.
+- $P$: Quantidade de partidas por lançamento.
+- $N$: Número total de contas nas 5 categorias do plano de contas.
+- $H$: Altura máxima da árvore de contas.
 
 ---
 
-### 4.2. Dependências entre Módulos
-* **Nos cabeçalhos:** `contas.h`, `lancamentos.h` e `interface.h` incluem apenas `tipos.h` (`interface.h` inclui também `<stddef.h>`, para `size_t`). Os cabeçalhos, portanto, não formam ciclos.
-* **Nas implementações:**
-    * `contas.c` inclui `contas.h` e `interface.h`.
-    * `lancamentos.c` inclui `lancamentos.h`, `contas.h` e `interface.h`.
-    * `interface.c` inclui `interface.h`, `contas.h` e `lancamentos.h`, pois `Menu` aciona os demais módulos.
-    * `main.c` inclui `tipos.h`, `contas.h`, `lancamentos.h` e `interface.h`.
-* **Justificação do Uso:** A dependência mútua entre `interface` e os módulos `contas` e `lancamentos` não gera inclusão circular pois todos os cabeçalhos dependem apenas de `tipos.h`, que fica na base.
+## 4. Impacto na Organização Modular, TADs Opacos e Compilação
 
----
+### 4.1. Preservação dos TADs Opacos
+- **Encapsulamento Mantido:** Toda a transição de vetor dinâmico para lista duplamente encadeada com cache de cursor foi realizada exclusivamente dentro de `lancamentos.c`. Nenhum cabeçalho (`.h`) precisou expor campos internos das structs, e nenhum módulo cliente (`interface.c`, `historico.c`, `main.c`) teve sua interface pública alterada.
 
-### 4.3. Interfaces e Encapsulamento
-* **O que faz:** Cada `.h` expõe apenas os protótipos que outros módulos precisam. As funções auxiliares ficam restritas ao `.c` com `static`:
-    * `contas.c`: `Calcular_Saldo_Centavos`, `Alocar_Conta`, `Adicionar_Conta_Filha`, `Exibir_Contas_Hierarquia`.
-    * `lancamentos.c`: `Regra_Ouro`, `Salvar_Lancamento`, `Ler_Uma_Partida`, `Coletar_Partidas`.
-* **motivo do uso:**
-    1. **Include guards (`#ifndef` / `#define` / `#endif`):** Todos os cabeçalhos (`TIPOS_H`, `CONTAS_H`, `LANCAMENTOS_H`, `INTERFACE_H`) os utilizam, permitindo incluir o mesmo arquivo em vários lugares sem erro de redefinição.
-    2. **Encapsulamento:** Os detalhes de implementação ficam escondidos; os demais módulos dependem somente das funções declaradas no `.h`.
-    3. **Estado sem variáveis globais:** `main.c` mantém as contas principais, o vetor de lançamentos, a quantidade e a capacidade, e os repassa por parâmetro ao `Menu` e, a partir dele, aos outros módulos.
-
----
-
-### 4.4. Justificação da Modularização
-1. **Separação de Responsabilidades:** Cada arquivo trata de um único assunto, o que facilita localizar e corrigir erros.
-2. **Trabalho em Paralelo:** Os integrantes do grupo podem editar módulos diferentes com menos conflitos.
-
----
-
-### 4.5. Compilação
-* **Makefile:** Usa `gcc` com `-Wall -Wextra`, compila todos os `.c` do diretório (`$(wildcard *.c)`) e é refeito quando qualquer `.c` ou `.h` muda.
-    * `make` gera o executável `minus`.
-    * `make clean` remove o executável.
-* **Flags de aviso:** `-Wall -Wextra` ativam avisos adicionais do compilador, como o de função usada sem declaração (por exemplo, quando falta um `#include`).
-
----
-
-### 4.6. Impacto na Complexidade
-* **Complexidade Temporal:** Sem alteração. A modularização não muda os algoritmos das seções 1 e 2; as chamadas entre módulos são chamadas de função comuns, sem custo assintótico adicional.
-* **Complexidade Espacial:** Sem alteração.
-
-
-
-# 5- Parte da conversão monetária:
-
-Estruturas de dados escolhidas:
--long long e unsigned long, armazenando os valores monetários em centavos;
--buffer de texto temporario (char[64]);
--Conta com ponteiros para Contas-Filhas
-
-Justificativas das escolhas:
-- Se usassemos double ou float iria gerar imprecisões quando fossem feitas as operações, por isso decidimos converter os valores para centavos em long long e assim fazer as operações e o uso do unsigned long long é só para quando tiver valores muito altos e não dar overflow
-- Com o buffer temporário, conseguimos utilizar tanto "," quanto "." para representar os valores, como por exemplo 120,00 é igual a 120.00
-- A árvore reflete naturalmente a relação de subordinação entre contas parentes e filhas. A consolidação do saldo de uma conta-pai depende diretamente da soma dos saldos da sua subárvore, tornando a navegação por nós mais direta e intuitiva do que buscas em listas planas.
-
-Custo Computacional:
-Ler_Valor_Centavos:Tempo: $O(1)$ — O comprimento máximo da entrada é limitado a 63 caracteres pelo buffer. As chamadas strchr, strlen e atoll executam em tempo constante na prática.Espaço: $O(1)$ — Alocação fixa de 64 bytes na pilha de execução.Calcular_Saldo_Centavos:Tempo: $O(V)$ — Onde $V$ é o número total de contas na subárvore a partir da conta consultada. A função realiza uma busca em profundidade (DFS), visitando cada nó exatamente uma vez.Espaço (Memória Auxiliary): $O(H)$ — Onde $H$ é a altura máxima da árvore de contas, referente ao espaço utilizado pela pilha de chamadas da recursão. Em estruturas rasas (2 a 4 níveis), o consumo de memória é desprezível.
+### 4.2. Gestão de Memória (Valgrind) e Compilação C11
+- **Liberação Completa da Lista:** Em `Colecao_Lancamentos_Destruir`, cada nó `No_Lancamento` alocado dinamicamente é percorrido e liberado (`free`) juntamente com o seu respectivo `Lancamento`, mantendo zero vazamentos de memória e zero acessos inválidos no Valgrind.
+- **Compilação Sem Warnings:** Todas as leituras com `scanf` e chamadas de sistema (`system`) verificam explicitamente o valor de retorno, garantindo compilação limpa sem avisos (`-Wunused-result`) sob `gcc -Wall -Wextra -std=c11`.
