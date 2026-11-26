@@ -203,3 +203,73 @@ Considerando $P$ como o número de partidas dentro de um lançamento (geralmente
   * Manipulação das pilhas e recálculo de saldos: **$O(P)$**.
   * Atualização da estrutura principal: **$O(N)$** no pior caso quando envolve inserir, remover ou substituir por índice na `Colecao_Lancamentos` (lista duplamente encadeada) ou manter a ordem cronológica na `Fila_Agendamentos`.
 * **`Historico_Operacoes_Destruir`:** **$O(K)$**, percorrendo ambas as pilhas uma única vez para liberar os lançamentos que não estão mais referenciados nas estruturas principais.
+
+---
+
+## Busca Rápida de Contas - Tabela Hash (`busca.h` / `busca.c`)
+
+### (a) Quais estruturas de dados foram escolhidas e para quê
+
+Para acelerar a busca de contas, usamos uma **Tabela Hash com encadeamento separado**, organizada no TAD opaco `Tabela_Contas` (`busca.h` / `busca.c`). A estrutura guarda um vetor dinâmico de ponteiros (`No_Hash **gabetas`), a capacidade da tabela (iniciada em `101`, um número primo) e a quantidade de contas já indexadas.
+
+Cada nó `No_Hash` armazena apenas um ponteiro `Conta *`, que aponta para a conta já existente na árvore, e o ponteiro `proximo` para lidar com colisões na mesma gabeta. Para espalhar as chaves, a função `tabela_hash` aplica um hash polinomial com multiplicador 31 sobre os caracteres do código hierárquico e tira o módulo pela capacidade.
+
+**Papel das funções principais:**
+* `Tabela_Contas_Criar`: aloca a tabela e inicializa o vetor de gabetas zerado com `calloc`.
+* `Tabela_Contas_Inserir`: guarda o ponteiro de cada conta recém-criada na árvore (além das 5 raízes no `main.c`), bloqueando códigos duplicados.
+* `Tabela_Contas_Buscar`: encontra direto a `Conta *` a partir do código hierárquico. Ela entra na criação de contas, no registro, edição e remoção de lançamentos, na efetivação de agendamentos, no recálculo de saldos do desfazer/refazer e na consulta de extrato.
+* `Tabela_Contas_Destruir`: libera só os nós `No_Hash` e o vetor de gabetas, sem mexer nas `Conta`, que continuam sob responsabilidade da árvore.
+
+---
+
+### (b) Por que ela atende aos requisitos melhor que as alternativas consideradas
+
+1. **Troca da busca linear na árvore:** na Fase 1, qualquer validação de conta ou atualização de saldo precisava percorrer as 5 árvores recursivamente (`Conta_Buscar_Subconta`), o que custava $\mathcal{O}(N)$ por busca (e $\mathcal{O}(P \times N)$ por lançamento). Com a Tabela Hash, a árvore fica responsável apenas pela hierarquia e pelos saldos consolidados, enquanto a busca por código cai para $\mathcal{O}(1)$ na média.
+2. **Encadeamento separado em vez de endereçamento aberto:** o encadeamento separado resolve colisões de forma bem mais direta e não exige redimensionamento imediato nem marcadores especiais (tombstones) caso precisemos remover contas no futuro.
+3. **Capacidade prima (`101`) com hash polinomial:** ajuda a quebrar padrões de colisão em códigos parecidos, como `1.1`, `1.2`, `1.10` e `2.1`.
+
+---
+
+### (c) Custo (tempo de execução) das operações principais
+
+Chamando de $N$ o total de contas cadastradas e de $C$ a capacidade da tabela (com fator de carga $\alpha = N / C$):
+
+* **`Tabela_Contas_Criar`:** $\mathcal{O}(C)$ de tempo e espaço.
+* **`Tabela_Contas_Inserir`:** $\mathcal{O}(1)$ no caso médio ($\mathcal{O}(N)$ no pior caso, se todas as chaves caírem na mesma gabeta) e $\mathcal{O}(1)$ de espaço por nó inserido.
+* **`Tabela_Contas_Buscar`:** $\mathcal{O}(1)$ no caso médio ($\mathcal{O}(N)$ no pior caso) e $\mathcal{O}(1)$ de espaço.
+* **`Tabela_Contas_Destruir`:** $\mathcal{O}(C + N)$ de tempo e $\mathcal{O}(1)$ de espaço auxiliar.
+
+---
+
+## Lançamentos Agendados - Fila Ordenada por Data (`agendamentos.h` / `agendamentos.c`)
+
+### (a) Quais estruturas de dados foram escolhidas e para quê
+
+Para os agendamentos, adotamos uma **Fila de Prioridade implementada com Lista Simplesmente Encadeada ordenada por data**, no TAD opaco `Fila_Agendamentos` (`agendamentos.h` / `agendamentos.c`).
+
+Cada nó `No_Agendamento` guarda um ponteiro `Lancamento *` e o ponteiro `proximo`. Já a `Fila_Agendamentos` mantém o ponteiro `inicio` (sempre apontando para o agendamento com a data mais próxima) e o contador `quantidade`. Como as datas seguem o formato `AAAA/MM/DD HH:MM:SS`, dá para manter a ordem cronológica direto com `strcmp`.
+
+**Papel das funções principais:**
+* `Fila_Agendamentos_Enfileirar`: insere o lançamento futuro já na posição cronológica correta, mantendo a ordem de chegada quando há datas iguais.
+* `Fila_Agendamentos_Inicio` e `Fila_Agendamentos_Desenfileirar`: consultam e retiram o primeiro item da fila em tempo constante quando avançamos a data (`Menu_Avancar_Data`), passando a posse do `Lancamento *` para a `Colecao_Lancamentos` sem destruí-lo.
+* `Fila_Agendamentos_Obter_Quantidade`, `Obter_Indice`, `Buscar_Posicao_Por_Id`, `Remover_Da_Posicao` e `Remover_Lancamento`: atendem à listagem (`Menu_Listar_Agendamentos`), edição, remoção e integração com o desfazer/refazer.
+* `Fila_Agendamentos_Destruir`: libera todos os nós e destrói os lançamentos ainda pendentes caso o programa seja encerrado antes da efetivação.
+
+---
+
+### (b) Por que ela atende aos requisitos melhor que as alternativas consideradas
+
+1. **Efetivação direta ao avançar a data:** como a fila já fica ordenada por data, quando `data_atual` avança basta checar o primeiro elemento (`Fila_Agendamentos_Inicio`) e ir desenfileirando enquanto a data for menor ou igual à nova data atual, parando assim que aparecer o primeiro lançamento que ainda não venceu.
+2. **Lista encadeada ordenada em vez de vetor dinâmico:** em um vetor, inserir um agendamento no meio ou remover do começo obrigaria a deslocar todos os elementos seguintes na memória ($\mathcal{O}(A)$ cópias). Na lista encadeada, tirar do início custa $\mathcal{O}(1)$ e a inserção ordenada só troca ponteiros, sem realocações nem cópias.
+3. **Separação da coleção principal:** manter os agendamentos fora da `Colecao_Lancamentos` impede que lançamentos futuros mexam no saldo das contas ou poluam o extrato antes do vencimento.
+
+---
+
+### (c) Custo (tempo de execução) das operações principais
+
+Chamando de $A$ o número de lançamentos agendados pendentes na fila:
+
+* **`Fila_Agendamentos_Criar`, `Inicio`, `Obter_Quantidade` e `Desenfileirar`:** $\mathcal{O}(1)$ de tempo e espaço.
+* **`Fila_Agendamentos_Enfileirar`:** $\mathcal{O}(1)$ no melhor caso (fila vazia ou data anterior ao início) e $\mathcal{O}(A)$ no pior caso para encontrar a posição certa; $\mathcal{O}(1)$ de espaço por nó.
+* **`Fila_Agendamentos_Obter_Indice`, `Buscar_Posicao_Por_Id`, `Remover_Da_Posicao`, `Remover_Lancamento` e `Destruir`:** $\mathcal{O}(A)$ de tempo e $\mathcal{O}(1)$ de espaço auxiliar.
+* **Memória total da fila:** $\mathcal{O}(A)$ na Heap.
