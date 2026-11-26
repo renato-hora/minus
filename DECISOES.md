@@ -32,6 +32,21 @@ Este documento detalha exclusivamente as estruturas de dados, otimizações e ro
 
 ---
 
+### 1.3. Lista Duplamente Encadeada do Extrato (`struct Extrato` e `No_Extrato`)
+- **Aplicação:** Extrato navegável de uma conta (`extrato.c` / `extrato.h`), que permite percorrer, lançamento a lançamento, os lançamentos que movimentam a conta escolhida, avançando e retrocedendo no tempo a partir do ponto em que o usuário está.
+- **Organização em Memória:** Cada elemento é um nó (`No_Extrato`) com um ponteiro `const Lancamento *` (o nó aponta para o lançamento já existente na coleção, sem copiá-lo e sem ser dono dele) e dois ponteiros de encadeamento (`anterior` e `proximo`). A estrutura descritora `Extrato` mantém `inicio`, `fim` e `atual`, sendo `atual` o cursor que indica o lançamento exibido. A lista é montada em `Extrato_Criar`, que percorre a `Colecao_Lancamentos` em ordem cronológica e encadeia no final apenas os lançamentos que possuem alguma partida na conta informada (`Movimentacao_Bancaria`, por comparação de código com `strcmp`). Ao ser criado, o cursor é posicionado em `fim`, isto é, no lançamento mais recente.
+**Análise de Complexidade:**
+- **Montagem (`Extrato_Criar`):** $\mathcal{O}(M \times P)$ temporal — percorre os $M$ lançamentos da coleção (cada acesso sequencial por índice custa $\mathcal{O}(1)$ graças ao cache de cursor do item 1.2) e examina as $P$ partidas de cada um; a inserção de cada nó no final da lista é $\mathcal{O}(1)$. Espacialmente, $\mathcal{O}(K)$ na Heap, onde $K \le M$ é a quantidade de lançamentos que movimentam a conta.
+- **Avançar, Retroceder e Consultar o Lançamento Atual (`Extrato_Avancar`, `Extrato_Voltar`, `Extrato_Atual`):** $\mathcal{O}(1)$ temporal e $\mathcal{O}(1)$ espacial — cada passo apenas move o ponteiro `atual` para `proximo` ou `anterior`, em qualquer posição da lista e em qualquer sentido.
+- **Destruição (`Extrato_Destruir`):** $\mathcal{O}(K)$ temporal e $\mathcal{O}(1)$ espacial auxiliar — percorre a lista guardando o `proximo` antes de liberar cada nó. Libera apenas os nós e a estrutura descritora, nunca os lançamentos, que continuam pertencendo à coleção.
+- **Justificativa do Uso:**
+  1. **Retroceder sem percorrer tudo desde o início:** O requisito proíbe que voltar no extrato exija reiniciar a travessia. Com o ponteiro `anterior`, retroceder é um único passo, simétrico ao avançar.
+  2. **Por que uma lista própria e não a coleção global:** A coleção guarda os lançamentos de todas as contas. Navegar por ela com acesso indexado e pular os lançamentos de outras contas faria cada passo de retrocesso varrer, no pior caso, $\mathcal{O}(M)$ lançamentos alheios. Com a lista filtrada, cada passo é $\mathcal{O}(1)$, e o custo $\mathcal{O}(M \times P)$ de filtrar é pago uma única vez, ao abrir o extrato.
+  3. **Encapsulamento:** Como `interface.c` não enxerga os ponteiros internos de `No_Lancamento`, a lista do extrato é construída apenas com as funções públicas de `lancamentos.h`, sem alterar `lancamentos.c`.
+  4. **Ciclo de vida seguro:** O extrato é criado ao abrir a tela e destruído ao sair dela. As operações que descartam ou substituem lançamentos (edição, remoção e desfazer/refazer) não ocorrem enquanto o extrato está aberto, o que evita ponteiros pendentes para lançamentos liberados.
+   
+---
+ 
 ## 2. Funções de Sincronização, Validação e Consolidação
 
 ### 2.1. Sincronização de Índice Cronológico com o Histórico (`Menu_Registrar_Lancamento` e `Menu_Avancar_Data`)
@@ -84,6 +99,28 @@ Este documento detalha exclusivamente as estruturas de dados, otimizações e ro
 
 ---
 
+### 2.6. Ordenação Numérica de Contas Irmãs (`Ordenacao_Exibir_Hierarquia` e `comparacao_de_contas`)
+- **O que faz:** Exibe o plano de contas com as subcontas de cada nível ordenadas pelo código hierárquico. Como `Conta` é um TAD opaco, a função não reordena a árvore: em cada nó, copia os ponteiros das filhas (obtidos por `Conta_Obter_Filha_Indice`) para um vetor temporário alocado com `malloc`, ordena esse vetor com `qsort`, exibe recursivamente cada filha na ordem obtida e libera o vetor com `free`. O comparador `comparacao_de_contas` compara os códigos segmento a segmento, convertendo cada segmento para inteiro com `strtol` (base 10). Se os segmentos comparados forem iguais até o fim de um dos códigos, o mais curto vem antes (`1.2` antes de `1.2.1`); se algum segmento não for numérico, recorre a `strcmp` como critério de desempate.
+- **Por que é usada:**
+  1. **Ordem numérica correta:** Uma comparação textual com `strcmp` colocaria `1.10` antes de `1.2`. Comparar cada segmento como número garante `1.1`, `1.2`, `1.10`.
+  2. **Preservação do encapsulamento:** A função usa apenas os acessores públicos de `contas.h` (`Conta_Obter_Codigo`, `Conta_Obter_Nome`, `Conta_Obter_Quantidade_Filhas`, `Conta_Obter_Filha_Indice`, `Conta_Calcular_Saldo_Centavos`), sem acessar `contas_filhas` diretamente. `contas.c` e `contas.h` não foram alterados.
+  3. **Independência da ordem de cadastro:** A estrutura da árvore e a tabela hash (que guarda ponteiros para as contas) permanecem intactas; apenas a ordem de exibição muda.
+- **Complexidade Temporal:** Ordenação em todos os níveis: $\mathcal{O}\left(\sum_i f_i \log f_i\right) \subseteq \mathcal{O}(N \log F)$, onde $f_i$ é a quantidade de filhas do nó $i$, $N$ o total de contas e $F$ o maior número de filhas de uma conta; cada comparação é $\mathcal{O}(1)$, pois os códigos têm tamanho máximo fixo. A exibição mantém o custo do `Conta_Exibir_Hierarquia` original, que recalcula o saldo da subárvore em cada nó ($\mathcal{O}(N \times H)$ no pior caso).
+- **Complexidade Espacial:** $\mathcal{O}(H \times F)$ auxiliar na Heap (os vetores temporários dos nós do caminho atual da recursão permanecem vivos até o retorno) mais $\mathcal{O}(H)$ na pilha de chamadas, onde $H$ é a altura máxima da árvore.
+ 
+---
+ 
+### 2.7. Navegação e Seta de Posição do Extrato (`Menu_Extrato`)
+- **O que faz:** Lê o código da conta, valida sua existência (`Tabela_Contas_Buscar`), cria o extrato e, em laço, exibe o lançamento atual com suas partidas, precedido por uma seta piscante (`\033[5m>\033[0m`). Aceita `n` (próximo, mais recente), `p` (anterior, mais antigo) e `0` (voltar), avisa quando o usuário já está no primeiro ou no último lançamento e destrói o extrato ao sair.
+- **Por que é usada:**
+  1. **Seta sem biblioteca adicional:** A sequência de escape ANSI é a mesma técnica já usada em `Limpar_Tela`, dispensando bibliotecas fora das já utilizadas no projeto. O efeito de piscar é executado pelo próprio terminal e pode não ocorrer em terminais que ignoram esse atributo.
+  2. **Navegação por comandos de texto:** A leitura de teclas de seta do teclado ou a animação por redesenho exigiriam entrada sem bloqueio (`conio.h` ou `termios`), pois `scanf` bloqueia a execução; por isso a navegação usa letras seguidas de Enter, mantendo o código portável.
+  3. **Tratamento de casos de borda:** Conta inexistente, conta sem movimentações e tentativas de avançar ou retroceder além dos extremos são tratadas com aviso, sem encerrar o programa.
+- **Complexidade Temporal:** $\mathcal{O}(M \times P)$ para abrir o extrato (item 1.3); depois, $\mathcal{O}(1)$ por comando de navegação e $\mathcal{O}(P)$ por tela redesenhada, que imprime as $P$ partidas do lançamento atual.
+- **Complexidade Espacial:** $\mathcal{O}(1)$ auxiliar na *stack* (buffer `codigo[64]`), além da lista $\mathcal{O}(K)$ do item 1.3.
+  
+---
+ 
 ## 3. Resumo de Complexidade das Estruturas e Rotinas (Fase 2)
 
 | Estrutura / Rotina | Operação Principal | Complexidade Temporal | Complexidade Espacial |
@@ -97,6 +134,11 @@ Este documento detalha exclusivamente as estruturas de dados, otimizações e ro
 | **Sincronização de Histórico (`Buscar_Posicao_Por_Id`)** | Localização do índice cronológico inserido | $\mathcal{O}(M)$ | $\mathcal{O}(1)$ |
 | **Validações (`Ler_Data` / `Ler_Valor_Centavos`)** | Parsing estrito de data e valor monetário | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
 | **Consolidação de Saldos (`Menu_Exibir_Saldo`)** | Exibição hierárquica e Saldo Total | $\mathcal{O}(N)$ | $\mathcal{O}(H)$ *(pilha de recursão)* |
+| **Lista do Extrato (`Extrato`)** | Montagem do extrato de uma conta | $\mathcal{O}(M \times P)$ | $\mathcal{O}(K)$ |
+| | Avançar / Retroceder / Consultar lançamento atual | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ |
+| | Destruição do extrato | $\mathcal{O}(K)$ | $\mathcal{O}(1)$ |
+| **Ordenação de Contas Irmãs (`Ordenacao_Exibir_Hierarquia`)** | Ordenação das filhas em todos os níveis (`qsort`) | $\mathcal{O}(N \log F)$ | $\mathcal{O}(H \times F)$ |
+
 
 *Legenda:*
 - $M$: Total de lançamentos efetivados registrados na coleção.
@@ -114,6 +156,11 @@ Este documento detalha exclusivamente as estruturas de dados, otimizações e ro
 ### 4.2. Gestão de Memória (Valgrind) e Compilação C11
 - **Liberação Completa da Lista:** Em `Colecao_Lancamentos_Destruir`, cada nó `No_Lancamento` alocado dinamicamente é percorrido e liberado (`free`) juntamente com o seu respectivo `Lancamento`, mantendo zero vazamentos de memória e zero acessos inválidos no Valgrind.
 - **Compilação Sem Warnings:** Todas as leituras com `scanf` e chamadas de sistema (`system`) verificam explicitamente o valor de retorno, garantindo compilação limpa sem avisos (`-Wunused-result`) sob `gcc -Wall -Wextra -std=c11`.
+  
+### 4.3. Modularização dos Recursos de Extrato e Ordenação
+- **Encapsulamento Mantido:** O extrato navegável e a ordenação do plano de contas foram implementados exclusivamente em módulos novos. A estrutura `No_Extrato` e a `struct Extrato` são definidas apenas dentro de `extrato.c`, e `extrato.h` expõe somente o tipo opaco `Extrato` e as cinco funções públicas (`Extrato_Criar`, `Extrato_Avancar`, `Extrato_Voltar`, `Extrato_Atual` e `Extrato_Destruir`). Já `ordenacao.c` utiliza apenas os acessores públicos de `contas.h`, sem acessar diretamente o vetor `contas_filhas`. Nenhum campo interno de `Conta`, `Lancamento` ou `Colecao_Lancamentos` foi exposto, e `contas.c` e `lancamentos.c` não precisaram ser alterados.
+- **Integração Mínima com a Interface:** A única mudança em módulos já existentes ficou restrita a `interface.c` e `interface.h`: a nova função `Menu_Extrato`, a opção `[11] Extrato de uma conta` no menu principal e a troca da chamada em `Menu_Exibir_Saldo` para `Ordenacao_Exibir_Hierarquia`. Os demais módulos clientes (`historico.c`, `agendamentos.c`, `main.c`) mantiveram suas interfaces públicas intactas.
+- **Gestão de Memória e Compilação:** `Extrato_Destruir` libera cada nó da lista e a estrutura descritora, mas nunca os lançamentos, que continuam pertencendo à coleção; o vetor temporário de filhas da ordenação é liberado com `free` após a recursão. Os módulos compilam sem avisos sob `gcc -Wall -Wextra -std=c11`, e uma sessão de teste com AddressSanitizer e LeakSanitizer (extrato de conta com lançamentos, sem lançamentos e inexistente, navegação nos dois sentidos e exibição ordenada do plano de contas) não registrou erros de memória nem vazamentos.
 
 
 ## Histórico de Operações (Desfazer / Refazer)
