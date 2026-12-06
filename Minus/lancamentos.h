@@ -1,7 +1,14 @@
 #ifndef LANCAMENTOS_H
 #define LANCAMENTOS_H
 
-#include "tipos.h"
+#include <stddef.h>
+#include "contas.h"
+
+#define ATTR_CONCILIADO  (1u << 0)
+#define ATTR_ESTORNADO   (1u << 1)
+#define ATTR_AGENDADO    (1u << 2)
+#define ATTR_IMPORTADO   (1u << 3)
+#define ATTR_REVISAO     (1u << 4)
 
 typedef struct Partida Partida;
 typedef struct Lancamento Lancamento;

@@ -14,6 +14,7 @@ struct Lancamento {
     int id;
     int quantidade_partidas;
     int capacidade_partidas;
+    unsigned int atributos;
     Partida **partidas;
     char data_hora[20];
     char *descricao;
@@ -60,6 +61,7 @@ Lancamento *Lancamento_Criar(int id, const char *data_hora, const char *descrica
         free(l);
         return NULL;
     }
+    l->atributos = 0u;
     l->partidas = NULL;
     l->quantidade_partidas = 0;
     l->capacidade_partidas = 0;
@@ -95,6 +97,57 @@ void Lancamento_Destruir(Lancamento *l) {
     free(l->partidas);
     free(l->descricao);
     free(l);
+}
+
+void Lancamento_Definir_Atributos(Lancamento *l, unsigned int mascara) {
+    if (l) l->atributos = mascara;
+}
+
+void Lancamento_Adicionar_Atributo(Lancamento *l, unsigned int flag) {
+    if (l) l->atributos |= flag;
+}
+
+void Lancamento_Remover_Atributo(Lancamento *l, unsigned int flag) {
+    if (l) l->atributos &= ~flag;
+}
+
+void Lancamento_Alternar_Atributo(Lancamento *l, unsigned int flag) {
+    if (l) l->atributos ^= flag;
+}
+
+int Lancamento_Possui_Atributo(const Lancamento *l, unsigned int flag) {
+    return (l != NULL) && ((l->atributos & flag) == flag);
+}
+
+unsigned int Lancamento_Obter_Atributos(const Lancamento *l) {
+    return l ? l->atributos : 0u;
+}
+
+void Lancamento_Formatar_Atributos(const Lancamento *l, char *destino, size_t tamanho) {
+    if (!destino || tamanho == 0) return;
+    if (!l || l->atributos == 0u) {
+        snprintf(destino, tamanho, "Nenhum");
+        return;
+    }
+    destino[0] = '\0';
+    struct {
+        unsigned int flag;
+        const char *nome;
+    } mapa[] = {
+        {ATTR_CONCILIADO, "Conciliado"},
+        {ATTR_ESTORNADO,  "Estornado"},
+        {ATTR_AGENDADO,   "Agendado"},
+        {ATTR_IMPORTADO,  "Importado"},
+        {ATTR_REVISAO,    "Revisao"}
+    };
+    int primeiro = 1;
+    for (int i = 0; i < 5; i++) {
+        if ((l->atributos & mapa[i].flag) != 0u) {
+            if (!primeiro) strncat(destino, " | ", tamanho - strlen(destino) - 1);
+            strncat(destino, mapa[i].nome, tamanho - strlen(destino) - 1);
+            primeiro = 0;
+        }
+    }
 }
 
 Colecao_Lancamentos *Colecao_Lancamentos_Criar(void) {

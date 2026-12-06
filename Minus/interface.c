@@ -6,6 +6,7 @@
 #include "interface.h"
 #include "ordenacao.h"
 #include "extrato.h"
+#include "importacao.h"
 
 void Limpar_Buffer(void) {
     int c;
@@ -799,6 +800,187 @@ void Menu_Avancar_Data(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao
     Esperar(2.0);
 }
 
+void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
+                           Historico_Operacoes *historico, Fila_Agendamentos *agendamentos,
+                           const char *data_atual) {
+    Limpar_Tela();
+    printf("================ IMPORTACAO DE EXTRATO CSV ================\n\n");
+    char caminho[256];
+    char cod_banco[64];
+
+    printf("Caminho do arquivo CSV (ex: extrato.csv) ou [0] para voltar: ");
+    if (scanf(" %255[^\n]", caminho) != 1 || strcmp(caminho, "0") == 0) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    printf("Codigo da conta bancaria/caixa correspondente: ");
+    if (scanf(" %63s", cod_banco) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    Conta *conta_banco = Tabela_Contas_Buscar(tabela, cod_banco);
+    if (!conta_banco || Conta_Obter_Tipo(conta_banco) == SEM_VALOR) {
+        printf("\n[ERRO] Conta bancaria invalida ou agrupadora!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Importador_CSV *imp = Importador_CSV_Criar(caminho);
+    if (!imp) {
+        printf("\n[ERRO] Nao foi possivel abrir o arquivo '%s'.\n", caminho);
+        Esperar(1.5);
+        return;
+    }
+
+    /* Reporta linhas malformadas detectadas pelo TAD */
+    int qtd_erros = Importador_CSV_Obter_Quantidade_Erros(imp);
+    for (int i = 0; i < qtd_erros; i++) {
+        printf("[AVISO] %s - linha pulada.\n", Importador_CSV_Obter_Erro_Indice(imp, i));
+    }
+
+    int qtd_validos = Importador_CSV_Obter_Quantidade_Validos(imp);
+    if (qtd_validos == 0) {
+        printf("\n[AVISO] Nenhum registro valido encontrado no arquivo.\n");
+        Importador_CSV_Destruir(imp);
+        Esperar(1.5);
+        return;
+    }
+
+    int modo = 1;
+    char cod_contra_unica[64] = "";
+
+    printf("\nRegistros validos encontrados: %d\n", qtd_validos);
+    printf("[1] Usar uma unica conta de contrapartida para TODAS as linhas\n");
+    printf("[2] Escolher a conta de contrapartida linha a linha\nOpcao: ");
+    if (scanf("%d", &modo) != 1 || (modo != 1 && modo != 2)) {
+        Limpar_Buffer();
+        Importador_CSV_Destruir(imp);
+        return;
+    }
+    Limpar_Buffer();
+
+    if (modo == 1) {
+        while (1) {
+            printf("Codigo da conta de contrapartida unica (ou [0] para cancelar): ");
+            if (scanf(" %63s", cod_contra_unica) != 1) {
+                Limpar_Buffer();
+                continue;
+            }
+            Limpar_Buffer();
+            if (strcmp(cod_contra_unica, "0") == 0) {
+                Importador_CSV_Destruir(imp);
+                return;
+            }
+            Conta *ct = Tabela_Contas_Buscar(tabela, cod_contra_unica);
+            if (ct && Conta_Obter_Tipo(ct) == COM_VALOR && strcmp(cod_contra_unica, cod_banco) != 0) {
+                break;
+            }
+            printf("[ERRO] Conta invalida, agrupadora ou igual a conta principal!\n");
+        }
+    }
+
+    int importados = 0;
+    int pulados = qtd_erros;
+
+    for (int i = 0; i < qtd_validos; i++) {
+        const Registro_CSV *reg = Importador_CSV_Obter_Valido_Indice(imp, i);
+        const char *data_hora = Registro_CSV_Obter_Data_Hora(reg);
+        const char *desc = Registro_CSV_Obter_Descricao(reg);
+        unsigned long long centavos = Registro_CSV_Obter_Valor_Centavos(reg);
+        int eh_saida = Registro_CSV_Eh_Saida(reg);
+
+        char cod_contra[64];
+        if (modo == 1) {
+            strncpy(cod_contra, cod_contra_unica, sizeof(cod_contra) - 1);
+            cod_contra[sizeof(cod_contra) - 1] = '\0';
+        } else {
+            printf("\nLinha %d: %.10s | %s | %sR$ %.2f\n",
+                   Registro_CSV_Obter_Numero_Linha(reg), data_hora, desc,
+                   eh_saida ? "-" : "+", centavos / 100.0);
+            int pular = 0;
+            while (1) {
+                printf("Conta de contrapartida (ou [0] para pular esta linha): ");
+                if (scanf(" %63s", cod_contra) != 1) {
+                    Limpar_Buffer();
+                    continue;
+                }
+                Limpar_Buffer();
+                if (strcmp(cod_contra, "0") == 0) {
+                    pular = 1;
+                    break;
+                }
+                Conta *ct = Tabela_Contas_Buscar(tabela, cod_contra);
+                if (ct && Conta_Obter_Tipo(ct) == COM_VALOR && strcmp(cod_contra, cod_banco) != 0) {
+                    break;
+                }
+                printf("[ERRO] Conta invalida, agrupadora ou igual a conta principal!\n");
+            }
+            if (pular) {
+                pulados++;
+                continue;
+            }
+        }
+
+        int id = Obter_Proximo_Id(colecao, agendamentos);
+        Lancamento *l = Lancamento_Criar(id, data_hora, desc);
+        if (!l) {
+            pulados++;
+            continue;
+        }
+
+        Tipo_Partida tipo_banco  = eh_saida ? CREDITO : DEBITO;
+        Tipo_Partida tipo_contra = eh_saida ? DEBITO  : CREDITO;
+
+        Partida *p1 = Partida_Criar(cod_banco, tipo_banco, centavos);
+        Partida *p2 = Partida_Criar(cod_contra, tipo_contra, centavos);
+
+        if (!p1 || !p2 || !Lancamento_Adicionar_Partida(l, p1) || !Lancamento_Adicionar_Partida(l, p2) ||
+            !Lancamento_Validar_Regra_Ouro(l)) {
+            Partida_Destruir(p1);
+            Partida_Destruir(p2);
+            Lancamento_Destruir(l);
+            pulados++;
+            continue;
+        }
+
+        if (strncmp(data_hora, data_atual, 10) > 0) {
+            if (!Fila_Agendamentos_Enfileirar(agendamentos, l)) {
+                Lancamento_Destruir(l);
+                pulados++;
+                continue;
+            }
+            Historico_Operacoes_Registrar_Inclusao_Agendamento(historico, l);
+        } else {
+            if (!Colecao_Lancamentos_Adicionar(colecao, l)) {
+                Lancamento_Destruir(l);
+                pulados++;
+                continue;
+            }
+            Conta_Atualizar_Saldo(conta_banco, (long long) centavos, tipo_banco);
+            Conta *conta_contra = Tabela_Contas_Buscar(tabela, cod_contra);
+            if (conta_contra) {
+                Conta_Atualizar_Saldo(conta_contra, (long long) centavos, tipo_contra);
+            }
+            int pos = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id);
+            Historico_Operacoes_Registrar_Inclusao(historico, l, pos);
+        }
+        importados++;
+    }
+
+    Importador_CSV_Destruir(imp);
+
+    printf("\n[SUCESSO] Importacao concluida! Importados: %d | Linhas puladas/invalidas: %d\n",
+           importados, pulados);
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v = 0;
+    scanf("%d", &v);
+    Limpar_Buffer();
+}
+
 int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
                    Historico_Operacoes *historico, Fila_Agendamentos *agendamentos, char *data_atual) {
     Limpar_Tela();
@@ -815,6 +997,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[9] Listar agendamentos\n");
     printf("[10] Avancar data atual\n");
     printf("[11] Extrato de uma conta\n\n");
+    printf("[12] Importar extrato CSV\n\n");
     printf("[0] Desligar o MINUS\n\nOpcao: ");
 
     int opt = -1;
@@ -835,6 +1018,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 9) Menu_Listar_Agendamentos(agendamentos);
     else if (opt == 10) Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
     else if (opt == 11) Menu_Extrato(tabela, colecao);
+    else if (opt == 12) Menu_Importar_Extrato(tabela, colecao, historico, agendamentos, data_atual);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;
