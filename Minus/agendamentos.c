@@ -44,7 +44,6 @@ int Fila_Agendamentos_Enfileirar(Fila_Agendamentos *fila, Lancamento *lancamento
     if (novo == NULL) {
         return 0;
     }
-    Lancamento_Adicionar_Atributo(lancamento, ATTR_AGENDADO);
     novo->lancamento = lancamento;
     novo->proximo = NULL;
 
@@ -74,7 +73,6 @@ Lancamento *Fila_Agendamentos_Desenfileirar(Fila_Agendamentos *fila) {
 
     No_Agendamento *removido = fila->inicio;
     Lancamento *lancamento = removido->lancamento;
-    Lancamento_Remover_Atributo(lancamento, ATTR_AGENDADO);
 
     fila->inicio = removido->proximo;
     fila->quantidade--;
