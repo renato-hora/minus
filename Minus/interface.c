@@ -319,6 +319,7 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
 
     if (Lancamento_Validar_Regra_Ouro(l)) {
         if (strncmp(data_hora, data_atual, 10) > 0) {
+            Lancamento_Adicionar_Atributo(l, ATTR_AGENDADO);
             if (!Fila_Agendamentos_Enfileirar(agendamentos, l)) {
                 printf("\n[ERRO] Falha na alocacao de memoria ao agendar lancamento.\n");
                 Lancamento_Destruir(l);
@@ -622,11 +623,14 @@ void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
     if (total == 0) {
         printf("Nenhum lancamento registrado.\n");
     } else {
+        char str_attr[128];
         for (int i = 0; i < total; i++) {
             Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
             if (!l) continue;
-            printf("ID: %d | Data: %s | Desc: %s\n",
-                   Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l), Lancamento_Obter_Descricao(l));
+            Lancamento_Formatar_Atributos(l, str_attr, sizeof(str_attr));
+            printf("ID: %d | Data: %s | Desc: %s | Atributos: [%s]\n",
+                   Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l),
+                   Lancamento_Obter_Descricao(l), str_attr);
             for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
                 Partida *p = Lancamento_Obter_Partida_Indice(l, j);
                 if (!p) continue;
@@ -734,10 +738,13 @@ void Menu_Listar_Agendamentos(const Fila_Agendamentos *agendamentos) {
     if (total == 0) {
         printf("Nenhum lancamento agendado.\n");
     } else {
+        char str_attr[128];
         for (int i = 0; i < total; i++) {
             Lancamento *l = Fila_Agendamentos_Obter_Indice(agendamentos, i);
-            printf("ID: %d | Data Agendada: %.10s | Desc: %s\n",
-                   Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l), Lancamento_Obter_Descricao(l));
+            Lancamento_Formatar_Atributos(l, str_attr, sizeof(str_attr));
+            printf("ID: %d | Data Agendada: %.10s | Desc: %s | Atributos: [%s]\n",
+                   Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l),
+                   Lancamento_Obter_Descricao(l), str_attr);
             for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
                 Partida *p = Lancamento_Obter_Partida_Indice(l, j);
                 printf("   [%s] Conta: %s | Valor: R$ %.2f\n",
@@ -780,7 +787,9 @@ void Menu_Avancar_Data(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao
     while (Fila_Agendamentos_Inicio(agendamentos) != NULL &&
            strncmp(Lancamento_Obter_Data_Hora(Fila_Agendamentos_Inicio(agendamentos)), data_atual, 10) <= 0) {
         Lancamento *efetivado = Fila_Agendamentos_Desenfileirar(agendamentos);
+        Lancamento_Remover_Atributo(efetivado, ATTR_AGENDADO);
         if (!Colecao_Lancamentos_Adicionar(colecao, efetivado)) {
+            Lancamento_Adicionar_Atributo(efetivado, ATTR_AGENDADO);
             Fila_Agendamentos_Enfileirar(agendamentos, efetivado);
             break;
         }
@@ -947,7 +956,10 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
             continue;
         }
 
+        Lancamento_Adicionar_Atributo(l, ATTR_IMPORTADO);
+
         if (strncmp(data_hora, data_atual, 10) > 0) {
+            Lancamento_Adicionar_Atributo(l, ATTR_AGENDADO);
             if (!Fila_Agendamentos_Enfileirar(agendamentos, l)) {
                 Lancamento_Destruir(l);
                 pulados++;

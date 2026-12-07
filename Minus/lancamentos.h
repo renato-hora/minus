@@ -26,6 +26,20 @@ void Lancamento_Destruir(Lancamento *l);
 
 int Lancamento_Validar_Regra_Ouro(const Lancamento *l);
 
+void Lancamento_Definir_Atributos(Lancamento *l, unsigned int mascara);
+
+void Lancamento_Adicionar_Atributo(Lancamento *l, unsigned int flag);
+
+void Lancamento_Remover_Atributo(Lancamento *l, unsigned int flag);
+
+void Lancamento_Alternar_Atributo(Lancamento *l, unsigned int flag);
+
+int Lancamento_Possui_Atributo(const Lancamento *l, unsigned int flag);
+
+unsigned int Lancamento_Obter_Atributos(const Lancamento *l);
+
+void Lancamento_Formatar_Atributos(const Lancamento *l, char *destino, size_t tamanho);
+
 Colecao_Lancamentos *Colecao_Lancamentos_Criar(void);
 
 void Colecao_Lancamentos_Destruir(Colecao_Lancamentos *colecao);

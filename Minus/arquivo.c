@@ -6,6 +6,7 @@
 
 #define ARQUIVO_MAGIC "MNS"
 #define ARQUIVO_VERSAO 1u
+#define MASCARA_ATRIBUTOS_VALIDOS (ATTR_CONCILIADO | ATTR_ESTORNADO | ATTR_AGENDADO | ATTR_IMPORTADO | ATTR_REVISAO)
 
 static int escrever_string(FILE *f, const char *str) {
     if (f == NULL || str == NULL) return 0;
@@ -100,15 +101,11 @@ static int carregar_subcontas(FILE *f, uint32_t total, Tabela_Contas *tabela) {
 static int salvar_lancamento(FILE *f, const Lancamento *l) {
     if (!f || !l) return 0;
 
-    int32_t id = (int32_t) Lancamento_Obter_Id(l);
-
-    if (fwrite(&id, sizeof(int32_t), 1, f) != 1) return 0;
-    if (!escrever_string(f, Lancamento_Obter_Data_Hora(l))) return 0;
-    if (!escrever_string(f, Lancamento_Obter_Descricao(l))) return 0;
-
-    uint32_t flags = 0;
+    uint32_t flags = (uint32_t) (Lancamento_Obter_Atributos(l) & MASCARA_ATRIBUTOS_VALIDOS);
 
     if (fwrite(&flags, sizeof(uint32_t), 1, f) != 1) return 0;
+    if (!escrever_string(f, Lancamento_Obter_Data_Hora(l))) return 0;
+    if (!escrever_string(f, Lancamento_Obter_Descricao(l))) return 0;
 
     uint32_t qtd_partidas = (uint32_t) Lancamento_Obter_Quantidade_Partidas(l);
 
@@ -147,13 +144,14 @@ static Lancamento *carregar_lancamento(FILE *f) {
     if (fread(&flags, sizeof(uint32_t), 1, f) != 1) return NULL;
     if (fread(&qtd_partidas, sizeof(uint32_t), 1, f) != 1) return NULL;
 
-    (void) flags;
+    if ((flags & ~MASCARA_ATRIBUTOS_VALIDOS) != 0u) return NULL;
 
     if (id <= 0 || qtd_partidas < 2 || qtd_partidas > 1000) return NULL;
 
     Lancamento *l = Lancamento_Criar((int) id, data_hora, descricao);
-
     if (!l) return NULL;
+
+    Lancamento_Definir_Atributos(l, (unsigned int) flags);
 
     for (uint32_t i = 0; i < qtd_partidas; i++) {
         char codigo[64];
