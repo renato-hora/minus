@@ -986,19 +986,19 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     Limpar_Tela();
     printf("--------------------- MENU MINUS ---------------------\n");
     printf("Data atual: %.10s\n\n", data_atual);
-    printf("[1] Criar contas\n");
-    printf("[2] Registrar lancamentos\n");
-    printf("[3] Listar lancamentos\n");
-    printf("[4] Exibir saldo\n");
-    printf("[5] Editar lancamento\n");
-    printf("[6] Remover lancamento\n");
-    printf("[7] Desfazer ultima operacao\n");
-    printf("[8] Refazer ultima operacao\n");
-    printf("[9] Listar agendamentos\n");
+    printf("[1]  Criar contas\n");
+    printf("[2]  Registrar lancamentos\n");
+    printf("[3]  Listar lancamentos\n");
+    printf("[4]  Exibir saldo\n");
+    printf("[5]  Editar lancamento\n");
+    printf("[6]  Remover lancamento\n");
+    printf("[7]  Desfazer ultima operacao\n");
+    printf("[8]  Refazer ultima operacao\n");
+    printf("[9]  Listar agendamentos\n");
     printf("[10] Avancar data atual\n");
-    printf("[11] Extrato de uma conta\n\n");
-    printf("[12] Importar extrato CSV\n\n");
-    printf("[0] Desligar o MINUS\n\nOpcao: ");
+    printf("[11] Extrato de uma conta\n");
+    printf("[12] Importar extrato CSV\n\n\n");
+    printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
     if (scanf("%d", &opt) != 1) {
