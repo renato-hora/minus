@@ -62,6 +62,46 @@ Considerando $N$ o número de subcontas, $H$ a altura máxima da árvore, $M$ o 
 | `Arquivo_Salvar` | $\mathcal{O}(N + M \times P + A^2 + A \times P)$ | $\mathcal{O}(H)$ |
 | `Arquivo_Carregar` | $\mathcal{O}(N + M \times P + A^2 + A \times P)$ | $\mathcal{O}(1)$ |
 
+
+## Decisões Arquiteturais — Importação de Extrato CSV (`Importador_CSV`)
+
+## 1. Desacoplamento via TAD (`Importador_CSV` e `Registro_CSV`)
+Toda a leitura, análise léxica e validação do arquivo CSV foi encapsulada no módulo `importacao.h` / `importacao.c`, sem qualquer chamada a `printf` ou `scanf` dentro do TAD:
+- **`Importador_CSV`**: Armazena dinamicamente dois vetores separados após a leitura do arquivo — um vetor de `Registro_CSV*` válidos e um vetor de strings contendo as mensagens de erro das linhas descartadas.
+- **`Registro_CSV`**: Estrutura opaca que guarda o número da linha original (`numero_linha`), a data normalizada (`AAAA/MM/DD 00:00:00`), a descrição, o valor absoluto em centavos (`unsigned long long`) e o indicador de direção (`eh_saida`).
+- **Camada de Interface (`interface.c`)**: Consome os getters do TAD para exibir os avisos de linhas malformadas, perguntar ao usuário a estratégia de contrapartida e efetivar os lançamentos válidos.
+
+---
+
+## 2. Formato Aceito e Regras de Parsing
+- **Layout esperado:** `data;descricao;valor` (delimitado estritamente por dois pontos e vírgulas `;`).
+- **Cabeçalho opcional:** Se a primeira linha iniciar com `data;`, ela é ignorada automaticamente sem ser contabilizada como erro.
+- **Datas:** Aceita `AAAA/MM/DD` ou `AAAA-MM-DD`, validando limites de ano (`1900`–`2100`), mês (`1`–`12`) e dias exatos do mês (incluindo anos bissextos).
+- **Valores monetários:** Aceita ponto (`.`) ou vírgula (`,`) como separador decimal, com até duas casas decimais, convertendo diretamente para centavos inteiros (`unsigned long long`) para evitar erros de ponto flutuante. Valores iguais a zero são rejeitados.
+
+---
+
+## 3. Mapeamento Contábil e Partidas Dobradas
+Cada registro válido do extrato gera um `Lancamento` com exatamente duas partidas (satisfazendo a Regra de Ouro: `Débitos == Créditos`):
+- **Entradas (valor positivo no CSV):** Geram um **Débito** na conta bancária/caixa escolhida e um **Crédito** na conta de contrapartida.
+- **Saídas (valor negativo no CSV):** Geram um **Crédito** na conta bancária/caixa escolhida e um **Débito** na conta de contrapartida.
+- **Destinação temporal:** Se a data do registro for posterior à `data_atual` do sistema, o lançamento é enviado automaticamente para a fila de agendamentos (`Fila_Agendamentos`); caso contrário, é efetivado na coleção principal (`Colecao_Lancamentos`), atualiza os saldos e é registrado na pilha de histórico (`Historico_Operacoes`) para suportar Desfazer/Refazer.
+
+---
+
+## 4. Flexibilidade na Escolha da Contrapartida
+Antes de processar os registros válidos, o usuário escolhe entre dois modos de operação:
+1. **Contrapartida única:** Aplica a mesma conta de contrapartida para todas as linhas válidas do arquivo.
+2. **Contrapartida individual:** Exibe data, descrição e valor de cada linha e solicita a conta correspondente (permitindo pular linhas específicas digitando `0`).
+
+Em ambos os modos, o sistema impede o uso de contas inexistentes, contas agrupadoras (`SEM_VALOR`) ou da própria conta bancária como contrapartida.
+
+---
+
+## 5. Resiliência a Linhas Malformadas
+Linhas vazias são ignoradas silenciosamente. Linhas com número incorreto de delimitadores `;`, datas inexistentes, descrições vazias (ou maiores que 99 caracteres) ou valores inválidos são registradas no vetor de erros do `Importador_CSV` com o número exato da linha no arquivo, reportadas ao usuário e puladas sem interromper a importação do restante do extrato.
+
+
 ## Atributos de Lançamento com Bits (`tipos`/`lancamentos.h`, `lancamentos.c`, `arquivo.c` e `interface.c`)
 
 ### (a) Estrutura de dados e operações utilizadas
