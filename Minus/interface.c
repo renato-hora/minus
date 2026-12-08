@@ -13,10 +13,10 @@ static const struct {
     const char *nome;
 } ATRIBUTOS[] = {
     {ATTR_CONCILIADO, "Conciliado"},
-    {ATTR_ESTORNADO,  "Estornado"},
-    {ATTR_AGENDADO,   "Agendado"},
-    {ATTR_IMPORTADO,  "Importado"},
-    {ATTR_REVISAO,    "Revisao"},
+    {ATTR_ESTORNADO, "Estornado"},
+    {ATTR_AGENDADO, "Agendado"},
+    {ATTR_IMPORTADO, "Importado"},
+    {ATTR_REVISAO, "Revisao"},
 };
 
 #define QTD_ATRIBUTOS ((int) (sizeof(ATRIBUTOS) / sizeof(ATRIBUTOS[0])))
@@ -119,15 +119,26 @@ void Menu_Marcar_Atributos(Colecao_Lancamentos *colecao, Fila_Agendamentos *agen
     }
 }
 
+static void imprimir_opcoes_filtro(unsigned int mascara_sim, unsigned int mascara_nao) {
+    for (int i = 0; i < QTD_ATRIBUTOS; i++) {
+        char estado = ' ';
+        if ((mascara_sim & ATRIBUTOS[i].flag) != 0u) estado = '+';
+        else if ((mascara_nao & ATRIBUTOS[i].flag) != 0u) estado = '-';
+        printf("[%d] [%c] %s\n", i + 1, estado, ATRIBUTOS[i].nome);
+    }
+}
+
 void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_Agendamentos *agendamentos) {
-    unsigned int mascara = 0u;
+    unsigned int mascara_sim = 0u;
+    unsigned int mascara_nao = 0u;
     int opt = -1;
 
     while (opt != 0) {
         Limpar_Tela();
-        printf("================ FILTRAR POR ATRIBUTOS ================\n\n");
-        imprimir_opcoes_atributos(mascara);
-        printf("\n[0] Aplicar filtro\nMarcar/desmarcar qual? ");
+        printf("================ FILTRAR POR ATRIBUTOS ================\n");
+        printf("[+] Deve ter  |  [-] Nao deve ter  |  [ ] Ignorar\n\n");
+        imprimir_opcoes_filtro(mascara_sim, mascara_nao);
+        printf("\n[0] Aplicar filtro\nAlternar qual atributo? ");
 
         if (scanf("%d", &opt) != 1) {
             Limpar_Buffer();
@@ -137,21 +148,29 @@ void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_A
         Limpar_Buffer();
 
         if (opt >= 1 && opt <= QTD_ATRIBUTOS) {
-            mascara ^= ATRIBUTOS[opt - 1].flag;
+            unsigned int f = ATRIBUTOS[opt - 1].flag;
+            if ((mascara_sim & f) != 0u) {
+                mascara_sim &= ~f;
+                mascara_nao |= f;
+            } else if ((mascara_nao & f) != 0u) {
+                mascara_nao &= ~f;
+            } else {
+                mascara_sim |= f;
+            }
         }
     }
 
     int modo_e = 1;
-    if (mascara != 0u) {
+    if (mascara_sim != 0u) {
         int modo = 0;
-        printf("\n[1] Ter TODOS os atributos marcados\n[2] Ter PELO MENOS UM\nModo: ");
+        printf("\n[1] Ter TODOS os atributos [+]\n[2] Ter PELO MENOS UM atributo [+]\nModo: ");
         if (scanf("%d", &modo) == 1 && modo == 2) modo_e = 0;
         Limpar_Buffer();
     }
 
     Limpar_Tela();
     printf("================ RESULTADO DO FILTRO ================\n\n");
-    if (mascara == 0u) {
+    if (mascara_sim == 0u && mascara_nao == 0u) {
         printf("Nenhum atributo selecionado: listando todos.\n\n");
     }
 
@@ -160,10 +179,13 @@ void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_A
     for (int i = 0; i < total; i++) {
         Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
         if (!l) continue;
-        int casa = (mascara == 0u) ||
-                   (modo_e ? Lancamento_Possui_Atributo(l, mascara)
-                           : (Lancamento_Obter_Atributos(l) & mascara) != 0u);
-        if (casa) {
+        unsigned int attrs = Lancamento_Obter_Atributos(l);
+        int passa_sim = (mascara_sim == 0u) ||
+                        (modo_e
+                             ? Lancamento_Possui_Atributo(l, mascara_sim)
+                             : (attrs & mascara_sim) != 0u);
+        int passa_nao = (attrs & mascara_nao) == 0u;
+        if (passa_sim && passa_nao) {
             imprimir_lancamento(l);
             achados++;
         }
@@ -172,10 +194,13 @@ void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_A
     for (int i = 0; i < total; i++) {
         Lancamento *l = Fila_Agendamentos_Obter_Indice(agendamentos, i);
         if (!l) continue;
-        int casa = (mascara == 0u) ||
-                   (modo_e ? Lancamento_Possui_Atributo(l, mascara)
-                           : (Lancamento_Obter_Atributos(l) & mascara) != 0u);
-        if (casa) {
+        unsigned int attrs = Lancamento_Obter_Atributos(l);
+        int passa_sim = (mascara_sim == 0u) ||
+                        (modo_e
+                             ? Lancamento_Possui_Atributo(l, mascara_sim)
+                             : (attrs & mascara_sim) != 0u);
+        int passa_nao = (attrs & mascara_nao) == 0u;
+        if (passa_sim && passa_nao) {
             imprimir_lancamento(l);
             achados++;
         }
@@ -185,8 +210,11 @@ void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_A
         printf("Nenhum lancamento encontrado com esses atributos.\n\n");
     }
     printf("Pressione [0] e Enter para voltar: ");
-    int v;
-    scanf("%d", &v);
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -610,7 +638,7 @@ void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *co
         Esperar(1.5);
         return;
     }
-    
+
     Lancamento_Definir_Atributos(novo, Lancamento_Obter_Atributos(antigo));
 
     int continuar = 1;
@@ -1125,8 +1153,8 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
             continue;
         }
 
-        Tipo_Partida tipo_banco  = eh_saida ? CREDITO : DEBITO;
-        Tipo_Partida tipo_contra = eh_saida ? DEBITO  : CREDITO;
+        Tipo_Partida tipo_banco = eh_saida ? CREDITO : DEBITO;
+        Tipo_Partida tipo_contra = eh_saida ? DEBITO : CREDITO;
 
         Partida *p1 = Partida_Criar(cod_banco, tipo_banco, centavos);
         Partida *p2 = Partida_Criar(cod_contra, tipo_contra, centavos);

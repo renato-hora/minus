@@ -273,3 +273,69 @@ Chamando de $A$ o número de lançamentos agendados pendentes na fila:
 * **`Fila_Agendamentos_Enfileirar`:** $\mathcal{O}(1)$ no melhor caso (fila vazia ou data anterior ao início) e $\mathcal{O}(A)$ no pior caso para encontrar a posição certa; $\mathcal{O}(1)$ de espaço por nó.
 * **`Fila_Agendamentos_Obter_Indice`, `Buscar_Posicao_Por_Id`, `Remover_Da_Posicao`, `Remover_Lancamento` e `Destruir`:** $\mathcal{O}(A)$ de tempo e $\mathcal{O}(1)$ de espaço auxiliar.
 * **Memória total da fila:** $\mathcal{O}(A)$ na Heap.
+
+---
+
+# Fase 3: Persistência, Importação CSV e Atributos com Bits
+
+## Persistência em Arquivo Binário (`arquivo.h` / `arquivo.c` e `main.c`)
+
+### (a) Formato do arquivo binário e estruturas utilizadas
+
+Para salvar e carregar o estado completo do sistema (`minus.dat`), criamos o módulo `arquivo.h` / `arquivo.c`. Ele grava e lê os dados campo a campo em modo binário (`"wb"` e `"rb"`) usando os tipos inteiros de tamanho fixo da `<stdint.h>` (`uint8_t`, `int32_t`, `uint32_t` e `uint64_t`).
+
+Já as strings de tamanho variável seguem o esquema de tamanho prefixado (length-prefixed) nas funções auxiliares `escrever_string` e `ler_string`. Primeiro a gente grava um `uint32_t` com a quantidade de caracteres e depois grava só esses bytes, sem o `'\0'`, que é colocado de volta na hora da leitura.
+
+**Layout sequencial do arquivo `minus.dat`:**
+
+1. **Cabeçalho:**
+   * `magic` (`3` bytes): assinatura fixa `"MNS"` para identificar arquivos válidos do MINUS.
+   * `versao` (`uint32_t`, 4 bytes): versão do formato (`1`).
+   * `data_atual` (string com tamanho prefixado): data simulada do sistema.
+   * `total_subcontas` (`uint32_t`, 4 bytes): quantidade de subcontas criadas além das 5 categorias raiz.
+   * `total_lancamentos` (`uint32_t`, 4 bytes): quantidade de lançamentos efetivados.
+   * `total_agendamentos` (`uint32_t`, 4 bytes): quantidade de lançamentos agendados pendentes.
+2. **Bloco de Subcontas (em pré-ordem, `total_subcontas` registros):**
+   * `codigo` (string), `nome` (string) e `tipo` (`uint8_t`: `SEM_VALOR` ou `COM_VALOR`).
+3. **Bloco de Lançamentos Efetivados (`total_lancamentos` registros) e Bloco de Agendamentos (`total_agendamentos` registros):**
+   * `id` (`int32_t`), `data_hora` (string), `descricao` (string), `flags` (`uint32_t`, campo de bits dos 5 atributos) e `qtd_partidas` (`uint32_t`).
+   * Para cada partida: `codigo_conta` (string), `tipo` (`uint8_t`: `DEBITO` ou `CREDITO`) e `valor_centavos` (`uint64_t`).
+
+**Detecção de arquivo corrompido ou truncado:**
+
+* Conferência do número mágico (`"MNS"`) com `memcmp` e da versão (`1`).
+* Checagem do valor de retorno de todos os `fread`, o que pega truncamento em qualquer ponto do arquivo.
+* Validação dos dados lidos: limite máximo de tamanho para cada string (`tam >= tamanho_destino`), tipos válidos de conta e de partida, `qtd_partidas` entre `2` e `1000`, valores maiores que zero, máscara sem bits desconhecidos (`(flags & ~MASCARA_ATRIBUTOS_VALIDOS) != 0u`), busca na `Tabela_Contas` para confirmar que a conta existe e aceita valores, e a validação da Regra de Ouro (`Lancamento_Validar_Regra_Ouro`).
+* Conferência de sobra no final do arquivo: se ainda existir qualquer byte depois do último agendamento, o arquivo é rejeitado.
+* No `main.c`, se `Arquivo_Carregar` retornar `ARQUIVO_ERRO`, o programa mostra uma mensagem de erro, destrói qualquer dado que tenha sido carregado pela metade e reinicia as estruturas limpas, sem travar e sem deixar vazamento de memória.
+
+---
+
+### (b) Por que essas escolhas atendem melhor aos requisitos que as alternativas consideradas
+
+1. **Serialização campo a campo com `<stdint.h>` vs. gravar `struct` inteira (`fwrite(&conta, sizeof(Conta), 1, f)`):** as structs do sistema guardam ponteiros (`char *`, `Partida **`) que viram endereços de RAM inválidos quando o programa abre de novo, e também têm padding de alinhamento na memória. Gravando campo a campo com os tipos fixos da `<stdint.h>`, não vai padding para o disco e o tamanho não muda entre sistemas operacionais diferentes (por exemplo, `long` tem 4 bytes no Windows 64-bit e 8 bytes no Linux 64-bit).
+2. **Contas salvas em pré-ordem vs. ordem arbitrária:** quando a gente percorre a árvore em pré-ordem, toda conta pai (como `1.1`) sempre é salva e lida antes das filhas (como `1.1.2`). Na hora de carregar, é só cortar o último trecho do código buscando o último `'.'` com `strrchr` e achar o pai em $\mathcal{O}(1)$ na `Tabela_Contas`, sem precisar ler o arquivo duas vezes.
+3. **Recálculo dos saldos ao carregar os lançamentos vs. salvar saldos brutos das contas:** em vez de salvar os saldos prontos das contas (o que poderia deixar o saldo batendo errado com as movimentações se alguém mexesse no arquivo), nós recalculamos tudo chamando `Conta_Atualizar_Saldo` conforme cada lançamento efetivado é carregado. Assim o saldo final sempre bate com o histórico.
+4. **Encapsulamento mantido:** o `arquivo.c` só mexe em `Conta`, `Lancamento`, `Colecao_Lancamentos`, `Fila_Agendamentos` e `Tabela_Contas` usando os getters e as funções públicas dos `.h`. Nenhum TAD opaco é quebrado.
+
+---
+
+### (c) Custo (tempo de execução e espaço) das operações principais
+
+Considerando $N$ o número de subcontas, $H$ a altura máxima da árvore, $M$ o total de lançamentos efetivados, $A$ o total de agendamentos pendentes, $P$ a quantidade média de partidas por lançamento e $L$ o comprimento de uma string:
+
+* **`escrever_string` e `ler_string`:** $\mathcal{O}(L)$ de tempo e $\mathcal{O}(1)$ de espaço auxiliar (operam diretamente sobre buffers fixos na *stack* sem alocação dinâmica).
+* **`contar_subcontas` e `salvar_subcontas`:** $\mathcal{O}(N)$ de tempo (visita cada subconta exatamente uma vez em pré-ordem) e $\mathcal{O}(H)$ de espaço na pilha de chamadas da recursão.
+* **`carregar_subcontas`:** $\mathcal{O}(N)$ de tempo no caso médio ($\mathcal{O}(N^2)$ no pior caso teórico de colisão total na Tabela Hash), pois cada conta pai é localizada em $\mathcal{O}(1)$ médio na `Tabela_Contas`, e $\mathcal{O}(N)$ de espaço na Heap para as contas e nós da hash.
+* **`salvar_lancamento`, `carregar_lancamento` e `validar_contas_lancamento`:** $\mathcal{O}(P)$ de tempo médio por lançamento (cada conta de partida é validada em $\mathcal{O}(1)$ médio na `Tabela_Contas`) e $\mathcal{O}(P)$ de espaço na Heap para o lançamento e suas partidas.
+* **`Arquivo_Salvar`:** $\mathcal{O}(N + M \times P + A^2 + A \times P)$ de tempo e $\mathcal{O}(H)$ de espaço auxiliar. As subcontas e os lançamentos efetivados são percorridos em tempo linear (o cache de cursor da `Colecao_Lancamentos` garante $\mathcal{O}(1)$ por acesso sequencial). Já os agendamentos usam `Fila_Agendamentos_Obter_Indice` (travessia a partir de `inicio`), gerando o termo $\mathcal{O}(A^2)$ — custo aceitável na prática por manter o TAD opaco e porque a quantidade de agendamentos futuros $A$ tende a ser pequena frente ao histórico $M$.
+* **`Arquivo_Carregar`:** $\mathcal{O}(N + M \times P + A^2 + A \times P)$ de tempo no caso médio e $\mathcal{O}(N + M \times P + A \times P)$ de espaço na Heap. Como os lançamentos efetivados já foram gravados em ordem cronológica, `Colecao_Lancamentos_Adicionar` encadeia cada item diretamente pelo ponteiro `fim` em $\mathcal{O}(1)$ e recalcula os saldos em $\mathcal{O}(P)$ via `Tabela_Contas`; os agendamentos são reenfileirados ordenadamente em $\mathcal{O}(A^2)$.
+
+| Operação (`arquivo.c`) | Tempo (caso médio) | Espaço auxiliar |
+| :--- | :---: | :---: |
+| `escrever_string` / `ler_string` | $\mathcal{O}(L)$ | $\mathcal{O}(1)$ |
+| `contar_subcontas` / `salvar_subcontas` | $\mathcal{O}(N)$ | $\mathcal{O}(H)$ |
+| `carregar_subcontas` | $\mathcal{O}(N)$ | $\mathcal{O}(1)$ |
+| `salvar_lancamento` / `carregar_lancamento` | $\mathcal{O}(P)$ | $\mathcal{O}(1)$ |
+| `Arquivo_Salvar` | $\mathcal{O}(N + M \times P + A^2 + A \times P)$ | $\mathcal{O}(H)$ |
+| `Arquivo_Carregar` | $\mathcal{O}(N + M \times P + A^2 + A \times P)$ | $\mathcal{O}(1)$ |
