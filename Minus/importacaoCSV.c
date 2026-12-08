@@ -44,7 +44,7 @@ static int parse_data_csv(const char *str, char *destino, size_t tam) {
 
     int dias_mes[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     if ((ano % 4 == 0 && ano % 100 != 0) || (ano % 400 == 0)) dias_mes[1] = 29;
-    if (dia < 1 || dia > dias_mes[mes - 1] || dia > 31) return 0;
+    if (dia < 1 || dia > 31 || dia > dias_mes[mes - 1]) return 0;
 
     snprintf(destino, tam, "%04d/%02d/%02d 00:00:00", ano, mes, dia);
     return 1;

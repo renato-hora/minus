@@ -38,7 +38,7 @@ static int comparacao_de_contas(const void *a, const void *b) {
 
 void Ordenacao_Exibir_Hierarquia(const Conta *conta, int nivel_hierarquia) {
     if (conta == NULL)
-        return ;
+        return;
 
     for (int i = 0; i < nivel_hierarquia; i++) printf("   ");
     printf("%s - %s: R$ %.2f\n", Conta_Obter_Codigo(conta), Conta_Obter_Nome(conta),

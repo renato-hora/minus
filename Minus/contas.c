@@ -6,10 +6,10 @@
 
 struct Conta {
     long long valor_centavos;
+    struct Conta **contas_filhas;
     int quantidade_filhas;
     int capacidade_filhas;
     Tipo_Conta tipo;
-    struct Conta **contas_filhas;
     char *codigo_hierarquico;
     char *nome;
 };

@@ -18,11 +18,9 @@ struct Extrato {
 
 static int Movimentacao_Bancaria(const Lancamento *lancamento, const char *codigo_conta) {
     for (int i = 0; i < Lancamento_Obter_Quantidade_Partidas(lancamento); i++) {
-
-        Partida *p = Lancamento_Obter_Partida_Indice (lancamento, i);
+        Partida *p = Lancamento_Obter_Partida_Indice(lancamento, i);
         if (strcmp(Partida_Obter_Codigo_Conta(p), codigo_conta) == 0)
             return 1;
-    
     }
     return 0;
 }
@@ -61,29 +59,27 @@ Extrato *Extrato_Criar(const Colecao_Lancamentos *colecao, const char *codigo_co
             }
             e->fim = no;
         }
-
     }
-    
+
     e->atual = e->fim;
 
     return e;
 }
 
 int Extrato_Avancar(Extrato *e) {
-    if (e == NULL || e->atual == NULL || e->atual->proximo == NULL) 
+    if (e == NULL || e->atual == NULL || e->atual->proximo == NULL)
         return 0;
-    
+
     e->atual = e->atual->proximo;
     return 1;
 }
 
 int Extrato_Voltar(Extrato *e) {
-    if (e == NULL || e->atual == NULL || e->atual->anterior == NULL) 
+    if (e == NULL || e->atual == NULL || e->atual->anterior == NULL)
         return 0;
-    
+
     e->atual = e->atual->anterior;
     return 1;
-
 }
 
 const Lancamento *Extrato_Atual(const Extrato *e) {
@@ -92,7 +88,6 @@ const Lancamento *Extrato_Atual(const Extrato *e) {
 
     else
         return e->atual->lancamento;
-
 }
 
 void Extrato_Destruir(Extrato *e) {
@@ -104,7 +99,7 @@ void Extrato_Destruir(Extrato *e) {
     while (no != NULL) {
         No_Extrato *proximo = no->proximo;
 
-        free (no);
+        free(no);
         no = proximo;
     }
     free(e);

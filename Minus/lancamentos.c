@@ -135,10 +135,10 @@ void Lancamento_Formatar_Atributos(const Lancamento *l, char *destino, size_t ta
         const char *nome;
     } mapa[] = {
         {ATTR_CONCILIADO, "Conciliado"},
-        {ATTR_ESTORNADO,  "Estornado"},
-        {ATTR_AGENDADO,   "Agendado"},
-        {ATTR_IMPORTADO,  "Importado"},
-        {ATTR_REVISAO,    "Revisao"}
+        {ATTR_ESTORNADO, "Estornado"},
+        {ATTR_AGENDADO, "Agendado"},
+        {ATTR_IMPORTADO, "Importado"},
+        {ATTR_REVISAO, "Revisao"}
     };
     int primeiro = 1;
     for (int i = 0; i < 5; i++) {
