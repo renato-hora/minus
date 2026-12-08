@@ -54,5 +54,9 @@ void Menu_Avancar_Data(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao
 void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
                            Historico_Operacoes *historico, Fila_Agendamentos *agendamentos,
                            const char *data_atual);
-                           
+
+void Menu_Marcar_Atributos(Colecao_Lancamentos *colecao, Fila_Agendamentos *agendamentos);
+
+void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_Agendamentos *agendamentos);
+
 #endif
