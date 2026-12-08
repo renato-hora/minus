@@ -8,6 +8,188 @@
 #include "extrato.h"
 #include "importacaoCSV.h"
 
+static const struct {
+    unsigned int flag;
+    const char *nome;
+} ATRIBUTOS[] = {
+    {ATTR_CONCILIADO, "Conciliado"},
+    {ATTR_ESTORNADO,  "Estornado"},
+    {ATTR_AGENDADO,   "Agendado"},
+    {ATTR_IMPORTADO,  "Importado"},
+    {ATTR_REVISAO,    "Revisao"},
+};
+
+#define QTD_ATRIBUTOS ((int) (sizeof(ATRIBUTOS) / sizeof(ATRIBUTOS[0])))
+
+static void imprimir_opcoes_atributos(unsigned int mascara) {
+    for (int i = 0; i < QTD_ATRIBUTOS; i++) {
+        printf("[%d] [%c] %s\n", i + 1,
+               (mascara & ATRIBUTOS[i].flag) ? 'x' : ' ',
+               ATRIBUTOS[i].nome);
+    }
+}
+
+
+static void imprimir_lancamento(const Lancamento *l) {
+    char str_attr[128];
+    Lancamento_Formatar_Atributos(l, str_attr, sizeof(str_attr));
+    printf("ID: %d | Data: %s | Desc: %s | Atributos: [%s]\n",
+           Lancamento_Obter_Id(l), Lancamento_Obter_Data_Hora(l),
+           Lancamento_Obter_Descricao(l), str_attr);
+    for (int j = 0; j < Lancamento_Obter_Quantidade_Partidas(l); j++) {
+        Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+        if (!p) continue;
+        printf("   [%s] Conta: %s | Valor: R$ %.2f\n",
+               (Partida_Obter_Tipo(p) == DEBITO) ? "DEBITO" : "CREDITO",
+               Partida_Obter_Codigo_Conta(p),
+               Partida_Obter_Valor_Centavos(p) / 100.0);
+    }
+    printf("\n");
+}
+
+static Lancamento *buscar_lancamento_por_id(Colecao_Lancamentos *colecao,
+                                            Fila_Agendamentos *agendamentos, int id) {
+    int pos = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id);
+    if (pos != -1) return Colecao_Lancamentos_Obter_Indice(colecao, pos);
+    pos = Fila_Agendamentos_Buscar_Posicao_Por_Id(agendamentos, id);
+    if (pos != -1) return Fila_Agendamentos_Obter_Indice(agendamentos, pos);
+    return NULL;
+}
+
+void Menu_Marcar_Atributos(Colecao_Lancamentos *colecao, Fila_Agendamentos *agendamentos) {
+    Limpar_Tela();
+    printf("============== MARCAR / DESMARCAR ATRIBUTOS ==============\n\n");
+    int total_efetivados = Colecao_Lancamentos_Obter_Quantidade(colecao);
+    int total_agendados = Fila_Agendamentos_Obter_Quantidade(agendamentos);
+    if (total_efetivados == 0 && total_agendados == 0) {
+        printf("Nenhum lancamento cadastrado.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    if (total_efetivados > 0) {
+        printf("--- Lancamentos Efetivados ---\n");
+        for (int i = 0; i < total_efetivados; i++) {
+            Lancamento *item = Colecao_Lancamentos_Obter_Indice(colecao, i);
+            printf("ID: %d | Data: %s | Desc: %s\n",
+                   Lancamento_Obter_Id(item), Lancamento_Obter_Data_Hora(item), Lancamento_Obter_Descricao(item));
+        }
+    }
+    if (total_agendados > 0) {
+        printf("\n--- Lancamentos Agendados ---\n");
+        for (int i = 0; i < total_agendados; i++) {
+            Lancamento *item = Fila_Agendamentos_Obter_Indice(agendamentos, i);
+            printf("ID: %d | Data: %s | Desc: %s\n",
+                   Lancamento_Obter_Id(item), Lancamento_Obter_Data_Hora(item), Lancamento_Obter_Descricao(item));
+        }
+    }
+
+    int id;
+    printf("\nID do lancamento (ou [0] para voltar): ");
+    if (scanf("%d", &id) != 1 || id == 0) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    Lancamento *l = buscar_lancamento_por_id(colecao, agendamentos, id);
+    if (!l) {
+        printf("\n[ERRO] Lancamento nao encontrado!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    int opt = -1;
+    while (opt != 0) {
+        Limpar_Tela();
+        printf("Lancamento %d - %s\n\n", id, Lancamento_Obter_Descricao(l));
+        imprimir_opcoes_atributos(Lancamento_Obter_Atributos(l));
+        printf("\n[0] Voltar\nAlternar qual atributo? ");
+
+        if (scanf("%d", &opt) != 1) {
+            Limpar_Buffer();
+            opt = -1;
+            continue;
+        }
+        Limpar_Buffer();
+
+        if (opt >= 1 && opt <= QTD_ATRIBUTOS) {
+            Lancamento_Alternar_Atributo(l, ATRIBUTOS[opt - 1].flag);
+        }
+    }
+}
+
+void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_Agendamentos *agendamentos) {
+    unsigned int mascara = 0u;
+    int opt = -1;
+
+    while (opt != 0) {
+        Limpar_Tela();
+        printf("================ FILTRAR POR ATRIBUTOS ================\n\n");
+        imprimir_opcoes_atributos(mascara);
+        printf("\n[0] Aplicar filtro\nMarcar/desmarcar qual? ");
+
+        if (scanf("%d", &opt) != 1) {
+            Limpar_Buffer();
+            opt = -1;
+            continue;
+        }
+        Limpar_Buffer();
+
+        if (opt >= 1 && opt <= QTD_ATRIBUTOS) {
+            mascara ^= ATRIBUTOS[opt - 1].flag;
+        }
+    }
+
+    int modo_e = 1;
+    if (mascara != 0u) {
+        int modo = 0;
+        printf("\n[1] Ter TODOS os atributos marcados\n[2] Ter PELO MENOS UM\nModo: ");
+        if (scanf("%d", &modo) == 1 && modo == 2) modo_e = 0;
+        Limpar_Buffer();
+    }
+
+    Limpar_Tela();
+    printf("================ RESULTADO DO FILTRO ================\n\n");
+    if (mascara == 0u) {
+        printf("Nenhum atributo selecionado: listando todos.\n\n");
+    }
+
+    int achados = 0;
+    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
+    for (int i = 0; i < total; i++) {
+        Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
+        if (!l) continue;
+        int casa = (mascara == 0u) ||
+                   (modo_e ? Lancamento_Possui_Atributo(l, mascara)
+                           : (Lancamento_Obter_Atributos(l) & mascara) != 0u);
+        if (casa) {
+            imprimir_lancamento(l);
+            achados++;
+        }
+    }
+    total = Fila_Agendamentos_Obter_Quantidade(agendamentos);
+    for (int i = 0; i < total; i++) {
+        Lancamento *l = Fila_Agendamentos_Obter_Indice(agendamentos, i);
+        if (!l) continue;
+        int casa = (mascara == 0u) ||
+                   (modo_e ? Lancamento_Possui_Atributo(l, mascara)
+                           : (Lancamento_Obter_Atributos(l) & mascara) != 0u);
+        if (casa) {
+            imprimir_lancamento(l);
+            achados++;
+        }
+    }
+
+    if (achados == 0) {
+        printf("Nenhum lancamento encontrado com esses atributos.\n\n");
+    }
+    printf("Pressione [0] e Enter para voltar: ");
+    int v;
+    scanf("%d", &v);
+    Limpar_Buffer();
+}
+
 void Limpar_Buffer(void) {
     int c;
     while ((c = getchar()) != '\n' && c != EOF);
@@ -428,6 +610,8 @@ void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *co
         Esperar(1.5);
         return;
     }
+    
+    Lancamento_Definir_Atributos(novo, Lancamento_Obter_Atributos(antigo));
 
     int continuar = 1;
     while (continuar) {
@@ -1009,7 +1193,9 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[9]  Listar agendamentos\n");
     printf("[10] Avancar data atual\n");
     printf("[11] Extrato de uma conta\n");
-    printf("[12] Importar extrato CSV\n\n\n");
+    printf("[12] Importar extrato CSV\n");
+    printf("[13] Marcar/desmarcar atributos\n");
+    printf("[14] Filtrar por atributos\n\n\n");
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
@@ -1031,6 +1217,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 10) Menu_Avancar_Data(tabela, colecao, historico, agendamentos, data_atual);
     else if (opt == 11) Menu_Extrato(tabela, colecao);
     else if (opt == 12) Menu_Importar_Extrato(tabela, colecao, historico, agendamentos, data_atual);
+    else if (opt == 13) Menu_Marcar_Atributos(colecao, agendamentos);
+    else if (opt == 14) Menu_Filtrar_Por_Atributos(colecao, agendamentos);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;
