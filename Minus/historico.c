@@ -274,6 +274,7 @@ int Historico_Operacoes_Desfazer_Ultima(Historico_Operacoes *historico,
                                                registro.posicao_colecao);
         Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 1);
+        Lancamento_Adicionar_Atributo(registro.lancamento_novo, ATTR_AGENDADO);
     }
 
     Empilhar_Operacao(&historico->pilha_refazer, registro);
@@ -345,6 +346,7 @@ int Historico_Operacoes_Refazer_Ultima(Historico_Operacoes *historico,
             Empilhar_Operacao(&historico->pilha_refazer, registro);
             return 0;
         }
+        Lancamento_Remover_Atributo(registro.lancamento_novo, ATTR_AGENDADO);
         Recalcular_Saldos_Lancamento(tabela,
                                      registro.lancamento_novo, 0);
     }

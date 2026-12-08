@@ -80,6 +80,9 @@ static int parse_valor_csv(const char *str, unsigned long long *centavos_out, in
     if (ponto) *ponto = '.';
     ponto = strchr(p, '.');
 
+    size_t digitos_reais = ponto ? (size_t) (ponto - p) : strlen(p);
+    if (digitos_reais > 12) return 0;
+
     long long reais = 0, centavos = 0;
     if (ponto) {
         if (ponto == p || *(ponto + 1) == '\0') return 0;
@@ -161,6 +164,14 @@ Importador_CSV *Importador_CSV_Criar(const char *caminho_arquivo) {
 
     while (fgets(linha, sizeof(linha), f) != NULL) {
         num_linha++;
+
+        if (strchr(linha, '\n') == NULL && !feof(f)) {
+            int ch;
+            while ((ch = fgetc(f)) != '\n' && ch != EOF);
+            adicionar_erro(imp, num_linha, "linha muito longa");
+            continue;
+        }
+
         linha[strcspn(linha, "\r\n")] = '\0';
         aparar_espacos(linha);
         if (linha[0] == '\0') continue;

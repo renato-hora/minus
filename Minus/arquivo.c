@@ -84,7 +84,7 @@ static int carregar_subcontas(FILE *f, uint32_t total, Tabela_Contas *tabela) {
         *ponto = '\0';
 
         Conta *pai = Tabela_Contas_Buscar(tabela, codigo_pai);
-        if (!pai) return 0;
+        if (!pai || Conta_Obter_Tipo(pai) == COM_VALOR) return 0;
 
         Conta *nova = Conta_Criar(codigo, nome, (Tipo_Conta) tipo);
         if (!nova) return 0;
@@ -101,11 +101,13 @@ static int carregar_subcontas(FILE *f, uint32_t total, Tabela_Contas *tabela) {
 static int salvar_lancamento(FILE *f, const Lancamento *l) {
     if (!f || !l) return 0;
 
+    int32_t id = (int32_t) Lancamento_Obter_Id(l);
     uint32_t flags = (uint32_t) (Lancamento_Obter_Atributos(l) & MASCARA_ATRIBUTOS_VALIDOS);
 
-    if (fwrite(&flags, sizeof(uint32_t), 1, f) != 1) return 0;
+    if (fwrite(&id, sizeof(int32_t), 1, f) != 1) return 0;
     if (!escrever_string(f, Lancamento_Obter_Data_Hora(l))) return 0;
     if (!escrever_string(f, Lancamento_Obter_Descricao(l))) return 0;
+    if (fwrite(&flags, sizeof(uint32_t), 1, f) != 1) return 0;
 
     uint32_t qtd_partidas = (uint32_t) Lancamento_Obter_Quantidade_Partidas(l);
 
@@ -191,6 +193,13 @@ static int validar_contas_lancamento(const Lancamento *l, const Tabela_Contas *t
         }
     }
     return 1;
+}
+
+static int id_duplicado(const Lancamento *l, const Colecao_Lancamentos *colecao,
+                        const Fila_Agendamentos *agendamentos) {
+    int id = Lancamento_Obter_Id(l);
+    return Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id) != -1 ||
+           Fila_Agendamentos_Buscar_Posicao_Por_Id(agendamentos, id) != -1;
 }
 
 int Arquivo_Salvar(const char *caminho, Conta **categorias, int quantidade_categorias,
@@ -290,7 +299,8 @@ int Arquivo_Carregar(const char *caminho, Tabela_Contas *tabela, Colecao_Lancame
 
     for (uint32_t i = 0; i < total_lancamentos; i++) {
         Lancamento *l = carregar_lancamento(f);
-        if (!l || !validar_contas_lancamento(l, tabela) || !Colecao_Lancamentos_Adicionar(colecao, l)) {
+        if (!l || !validar_contas_lancamento(l, tabela) || id_duplicado(l, colecao, agendamentos) ||
+            !Colecao_Lancamentos_Adicionar(colecao, l)) {
             Lancamento_Destruir(l);
             fclose(f);
             return ARQUIVO_ERRO;
@@ -306,7 +316,8 @@ int Arquivo_Carregar(const char *caminho, Tabela_Contas *tabela, Colecao_Lancame
 
     for (uint32_t i = 0; i < total_agendamentos; i++) {
         Lancamento *l = carregar_lancamento(f);
-        if (!l || !validar_contas_lancamento(l, tabela) || !Fila_Agendamentos_Enfileirar(agendamentos, l)) {
+        if (!l || !validar_contas_lancamento(l, tabela) || id_duplicado(l, colecao, agendamentos) ||
+            !Fila_Agendamentos_Enfileirar(agendamentos, l)) {
             Lancamento_Destruir(l);
             fclose(f);
             return ARQUIVO_ERRO;
