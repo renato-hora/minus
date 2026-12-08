@@ -8,7 +8,7 @@ typedef struct No_Hash {
 } No_Hash;
 
 struct Tabela_Contas {
-    No_Hash **gabetas;
+    No_Hash **gavetas;
     int capacidade;
     int quantidade;
 };
@@ -31,8 +31,8 @@ Tabela_Contas *Tabela_Contas_Criar(int capacidade) {
     if (tabela == NULL) {
         return NULL;
     }
-    tabela->gabetas = (No_Hash **) calloc((size_t) capacidade, sizeof(No_Hash *));
-    if (tabela->gabetas == NULL) {
+    tabela->gavetas = (No_Hash **) calloc((size_t) capacidade, sizeof(No_Hash *));
+    if (tabela->gavetas == NULL) {
         free(tabela);
         return NULL;
     }
@@ -47,7 +47,7 @@ void Tabela_Contas_Destruir(Tabela_Contas *tabela) {
     }
 
     for (int i = 0; i < tabela->capacidade; i++) {
-        No_Hash *atual = tabela->gabetas[i];
+        No_Hash *atual = tabela->gavetas[i];
         while (atual != NULL) {
             No_Hash *proximo = atual->proximo;
             free(atual);
@@ -55,7 +55,7 @@ void Tabela_Contas_Destruir(Tabela_Contas *tabela) {
         }
     }
 
-    free(tabela->gabetas);
+    free(tabela->gavetas);
     free(tabela);
 }
 
@@ -70,7 +70,7 @@ int Tabela_Contas_Inserir(Tabela_Contas *tabela, Conta *conta) {
     }
 
     unsigned long indice = tabela_hash(codigo, tabela->capacidade);
-    No_Hash *atual = tabela->gabetas[indice];
+    No_Hash *atual = tabela->gavetas[indice];
     while (atual != NULL) {
         if (strcmp(Conta_Obter_Codigo(atual->conta), codigo) == 0) {
             return 0;
@@ -83,8 +83,8 @@ int Tabela_Contas_Inserir(Tabela_Contas *tabela, Conta *conta) {
         return 0;
     }
     novo->conta = conta;
-    novo->proximo = tabela->gabetas[indice];
-    tabela->gabetas[indice] = novo;
+    novo->proximo = tabela->gavetas[indice];
+    tabela->gavetas[indice] = novo;
     tabela->quantidade++;
     return 1;
 }
@@ -95,7 +95,7 @@ Conta *Tabela_Contas_Buscar(const Tabela_Contas *tabela, const char *codigo) {
     }
 
     unsigned long indice = tabela_hash(codigo, tabela->capacidade);
-    No_Hash *atual = tabela->gabetas[indice];
+    No_Hash *atual = tabela->gavetas[indice];
     while (atual != NULL) {
         if (strcmp(Conta_Obter_Codigo(atual->conta), codigo) == 0) {
             return atual->conta;
