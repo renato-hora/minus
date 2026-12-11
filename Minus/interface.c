@@ -8,6 +8,7 @@
 #include "extrato.h"
 #include "importacaoCSV.h"
 #include "balancete.h"
+#include "relatorio_investimentos.h"
 
 static const struct {
     unsigned int flag;
@@ -1310,6 +1311,114 @@ void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao
     Limpar_Buffer();
 }
 
+static int ler_percentual_usuario(double *pct_out) {
+    char buf[64];
+    if (scanf(" %63s", buf) != 1) {
+        Limpar_Buffer();
+        return 0;
+    }
+    Limpar_Buffer();
+
+    for (size_t i = 0; buf[i] != '\0'; i++) {
+        if (buf[i] == ',') buf[i] = '.';
+    }
+
+    char *fim = NULL;
+    double val = strtod(buf, &fim);
+    if (fim == buf || *fim != '\0') return 0;
+
+    *pct_out = val;
+    return 1;
+}
+
+void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabela,
+                                  const Colecao_Lancamentos *colecao) {
+    char cod_filtro[64] = "";
+    unsigned long long meta_cent = 0;
+    double meta_pct = 20.0;
+    int opt = -1;
+
+    while (opt != 0) {
+        Limpar_Tela();
+        printf("=============================================================================\n");
+        if (cod_filtro[0] == '\0') {
+            printf("              PAINEL DE METAS E INVESTIMENTOS (VISAO GERAL)                  \n");
+        } else {
+            printf("            PAINEL DE METAS E INVESTIMENTOS (CONTA: %s)\n", cod_filtro);
+        }
+        printf("=============================================================================\n\n");
+
+        Relatorio_Exibir_Distribuicao_Ativos(categorias[0], categorias[1]);
+
+        if (cod_filtro[0] == '\0') {
+            Relatorio_Exibir_Resumo_Geral_Mensal(categorias[0], colecao, (long long) meta_cent, meta_pct);
+        } else {
+            Conta *conta_invest = Tabela_Contas_Buscar(tabela, cod_filtro);
+            if (conta_invest) {
+                Relatorio_Exibir_Carteira_Investimentos(conta_invest, colecao, (long long) meta_cent);
+                Relatorio_Exibir_Aportes_Mensais(cod_filtro, colecao, meta_pct);
+            } else {
+                cod_filtro[0] = '\0';
+            }
+        }
+
+        printf("-----------------------------------------------------------------------------\n");
+        printf("[1] Filtrar conta/carteira (ex: 1.4, 1.3)   [2] Ver visao geral\n");
+        printf("[3] Definir meta de valor (R$)              [4] Definir meta mensal (%%)\n");
+        printf("[0] Voltar ao menu principal\nOpcao: ");
+
+        if (scanf("%d", &opt) != 1) {
+            Limpar_Buffer();
+            opt = -1;
+            continue;
+        }
+        Limpar_Buffer();
+
+        if (opt == 1) {
+            char nova_conta[64];
+            printf("Codigo da conta de Ativo (ex: 1.4 ou 1.3): ");
+            if (scanf(" %63s", nova_conta) != 1) {
+                Limpar_Buffer();
+                continue;
+            }
+            Limpar_Buffer();
+
+            Conta *ct = Tabela_Contas_Buscar(tabela, nova_conta);
+            if (!ct || nova_conta[0] != '1') {
+                printf("[ERRO] Informe uma conta valida da categoria 1 (Ativo)!\n");
+                Esperar(1.5);
+                continue;
+            }
+            if (strcmp(nova_conta, "1") == 0) {
+                cod_filtro[0] = '\0';
+            } else {
+                strncpy(cod_filtro, nova_conta, sizeof(cod_filtro) - 1);
+                cod_filtro[sizeof(cod_filtro) - 1] = '\0';
+            }
+        } else if (opt == 2) {
+            cod_filtro[0] = '\0';
+        } else if (opt == 3) {
+            unsigned long long nova_meta = 0;
+            printf("Nova meta de valor (0 para limpar) - ");
+            if (Ler_Valor_Centavos(&nova_meta)) {
+                meta_cent = nova_meta;
+            } else {
+                printf("[ERRO] Valor invalido!\n");
+                Esperar(1.2);
+            }
+        } else if (opt == 4) {
+            double nova_pct = 0.0;
+            printf("Nova meta mensal em %% da receita (1 a 100, ex: 20 ou 30): ");
+            if (ler_percentual_usuario(&nova_pct) && nova_pct > 0.0 && nova_pct <= 100.0) {
+                meta_pct = nova_pct;
+            } else {
+                printf("[ERRO] Percentual invalido!\n");
+                Esperar(1.2);
+            }
+        }
+    }
+}
+
 int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
                    Historico_Operacoes *historico, Fila_Agendamentos *agendamentos, char *data_atual) {
     Limpar_Tela();
@@ -1329,7 +1438,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[12] Importar extrato CSV\n");
     printf("[13] Marcar/desmarcar atributos\n");
     printf("[14] Filtrar por atributos\n");
-    printf("[15] Balancete de verificacao\n\n\n");
+    printf("[15] Balancete de verificacao\n");
+    printf("[16] Relatorio de metas e investimentos\n\n\n");
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
@@ -1354,6 +1464,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 13) Menu_Marcar_Atributos(colecao, agendamentos);
     else if (opt == 14) Menu_Filtrar_Por_Atributos(colecao, agendamentos);
     else if (opt == 15) Menu_Balancete(categorias, 5, colecao);
+    else if (opt == 16) Menu_Relatorio_Investimentos(categorias, tabela, colecao);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;

@@ -80,6 +80,37 @@ data;descricao;valor
 
 ---
 
+## Massa de Dados de Demonstração (4 Meses)
+
+O repositório inclui dois arquivos prontos dentro de `Minus/` para testes e demonstração ao vivo:
+
+### 1. Base completa de 4 meses (`Minus/dados_demo.dat`)
+Contém um cenário realista de **Setembro a Dezembro de 2026** com 29 subcontas (até 3 níveis hierárquicos, incluindo `4.1` a `4.10`), 62 lançamentos efetivados (incluindo múltiplas partidas e todos os 5 atributos de bits) e 4 agendamentos futuros.
+
+Para executar o sistema com essa base carregada:
+
+**Linux / macOS:**
+```bash
+cd Minus
+cp dados_demo.dat minus.dat
+make
+./minus
+```
+
+**Windows (PowerShell):**
+```powershell
+cd Minus
+Copy-Item dados_demo.dat minus.dat -Force
+```
+*(No CLion, copie `Minus/dados_demo.dat` para `Minus/cmake-build-debug/minus.dat` antes de executar.)*
+
+### 2. Extrato CSV de demonstração (`Minus/extrato_demo.csv`)
+Contém 7 movimentações válidas (incluindo formatos `/` e `-`, vírgula/ponto decimal, entrada positiva, saídas negativas e 1 lançamento futuro) e 3 linhas propositalmente inválidas para testar o tratamento de erros.
+
+Com o programa aberto (após carregar `dados_demo.dat`), escolha **`[12] Importar extrato CSV`**, informe `extrato_demo.csv` e use uma conta existente (ex.: `1.1.2` Nubank) como conta bancária.
+
+---
+
 ## Documentação Técnica
 
 As escolhas de estruturas de dados, layout do arquivo binário e análises de complexidade estão documentadas em [DECISOES.md](DECISOES.md).
