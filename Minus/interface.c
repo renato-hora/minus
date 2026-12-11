@@ -7,6 +7,7 @@
 #include "ordenacao.h"
 #include "extrato.h"
 #include "importacaoCSV.h"
+#include "balancete.h"
 
 static const struct {
     unsigned int flag;
@@ -1205,6 +1206,110 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
     Limpar_Buffer();
 }
 
+static void formatar_dinheiro(unsigned long long centavos, char *destino, size_t tamanho) {
+    if (centavos == 0ULL) {
+        snprintf(destino, tamanho, "-");
+        return;
+    }
+    snprintf(destino, tamanho, "%llu.%02llu", centavos / 100ULL, centavos % 100ULL);
+}
+
+void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao_Lancamentos *colecao) {
+    Limpar_Tela();
+    printf("================ BALANCETE DE VERIFICACAO ================\n\n");
+    printf("[1] Todo o periodo\n[2] Informar periodo\n\n[0] Voltar\nOpcao: ");
+
+    int op = -1;
+    if (scanf("%d", &op) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+    if (op != 1 && op != 2) return;
+
+    char data_ini[20] = "0000/00/00 00:00:00";
+    char data_fim[20] = "9999/99/99 00:00:00";
+
+    if (op == 2) {
+        printf("\nData inicial\n");
+        if (!Ler_Data(data_ini, sizeof(data_ini))) {
+            printf("\n[ERRO] Data invalida!\n");
+            Esperar(1.5);
+            return;
+        }
+        printf("Data final\n");
+        if (!Ler_Data(data_fim, sizeof(data_fim))) {
+            printf("\n[ERRO] Data invalida!\n");
+            Esperar(1.5);
+            return;
+        }
+        if (strncmp(data_ini, data_fim, 10) > 0) {
+            printf("\n[ERRO] A data inicial nao pode ser posterior a data final!\n");
+            Esperar(1.5);
+            return;
+        }
+    }
+
+    Balancete *b = Balancete_Gerar(categorias, quantidade_categorias, colecao, data_ini, data_fim);
+    if (!b) {
+        printf("\n[ERRO] Nao foi possivel gerar o balancete.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Limpar_Tela();
+    printf("================ BALANCETE DE VERIFICACAO ================\n");
+    if (op == 1) printf("Periodo: todo o periodo\n");
+    else printf("Periodo: %.10s a %.10s\n", data_ini, data_fim);
+    printf("Valores em R$. Considera apenas lancamentos efetivados.\n\n");
+
+    printf("%-42s %14s %14s %14s %14s\n", "Conta", "Debitos", "Creditos", "Saldo devedor", "Saldo credor");
+    for (int i = 0; i < 42 + 4 * 15; i++) putchar('-');
+    putchar('\n');
+
+    char rotulo[256], c1[32], c2[32], c3[32], c4[32];
+    int qtd = Balancete_Obter_Quantidade_Linhas(b);
+    for (int i = 0; i < qtd; i++) {
+        const Conta *ct = Balancete_Obter_Conta(b, i);
+        snprintf(rotulo, sizeof(rotulo), "%*s%s - %s", Balancete_Obter_Nivel(b, i) * 2, "",
+                 Conta_Obter_Codigo(ct), Conta_Obter_Nome(ct));
+        formatar_dinheiro(Balancete_Obter_Debitos(b, i), c1, sizeof(c1));
+        formatar_dinheiro(Balancete_Obter_Creditos(b, i), c2, sizeof(c2));
+        formatar_dinheiro(Balancete_Obter_Saldo_Devedor(b, i), c3, sizeof(c3));
+        formatar_dinheiro(Balancete_Obter_Saldo_Credor(b, i), c4, sizeof(c4));
+        printf("%-42.42s %14s %14s %14s %14s\n", rotulo, c1, c2, c3, c4);
+    }
+
+    for (int i = 0; i < 42 + 4 * 15; i++) putchar('-');
+    putchar('\n');
+    formatar_dinheiro(Balancete_Obter_Total_Debitos(b), c1, sizeof(c1));
+    formatar_dinheiro(Balancete_Obter_Total_Creditos(b), c2, sizeof(c2));
+    formatar_dinheiro(Balancete_Obter_Total_Saldos_Devedores(b), c3, sizeof(c3));
+    formatar_dinheiro(Balancete_Obter_Total_Saldos_Credores(b), c4, sizeof(c4));
+    printf("%-42s %14s %14s %14s %14s\n", "TOTAIS", c1, c2, c3, c4);
+    printf("\nContas agrupadoras mostram a soma das subcontas; os totais somam apenas as contas que recebem valores.\n\n");
+
+    if (Balancete_Fecha(b)) {
+        printf("[OK] O balancete FECHA: total de debitos = total de creditos e\n"
+               "     total de saldos devedores = total de saldos credores.\n");
+    } else {
+        printf("[ERRO] O balancete NAO fecha! Ha inconsistencia nos lancamentos.\n");
+        if (Balancete_Obter_Partidas_Ignoradas(b) > 0) {
+            printf("       Partidas em contas inexistentes ou agrupadoras: %d\n",
+                   Balancete_Obter_Partidas_Ignoradas(b));
+        }
+    }
+    Balancete_Destruir(b);
+
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+}
+
 int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
                    Historico_Operacoes *historico, Fila_Agendamentos *agendamentos, char *data_atual) {
     Limpar_Tela();
@@ -1223,7 +1328,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[11] Extrato de uma conta\n");
     printf("[12] Importar extrato CSV\n");
     printf("[13] Marcar/desmarcar atributos\n");
-    printf("[14] Filtrar por atributos\n\n\n");
+    printf("[14] Filtrar por atributos\n");
+    printf("[15] Balancete de verificacao\n\n\n");
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
@@ -1247,6 +1353,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 12) Menu_Importar_Extrato(tabela, colecao, historico, agendamentos, data_atual);
     else if (opt == 13) Menu_Marcar_Atributos(colecao, agendamentos);
     else if (opt == 14) Menu_Filtrar_Por_Atributos(colecao, agendamentos);
+    else if (opt == 15) Menu_Balancete(categorias, 5, colecao);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;

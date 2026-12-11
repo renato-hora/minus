@@ -59,4 +59,6 @@ void Menu_Marcar_Atributos(Colecao_Lancamentos *colecao, Fila_Agendamentos *agen
 
 void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_Agendamentos *agendamentos);
 
+void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao_Lancamentos *colecao);
+
 #endif

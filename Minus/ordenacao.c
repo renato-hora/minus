@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "ordenacao.h"
 
-static int comparacao_de_contas(const void *a, const void *b) {
+int Ordenacao_Comparar_Contas(const void *a, const void *b) {
     Conta *conta_a = *(Conta **) a;
     Conta *conta_b = *(Conta **) b;
     const char *cod_a = Conta_Obter_Codigo(conta_a);
@@ -54,7 +54,7 @@ void Ordenacao_Exibir_Hierarquia(const Conta *conta, int nivel_hierarquia) {
         filhas[i] = Conta_Obter_Filha_Indice(conta, i);
     }
 
-    qsort(filhas, n, sizeof(Conta *), comparacao_de_contas);
+    qsort(filhas, n, sizeof(Conta *), Ordenacao_Comparar_Contas);
 
     for (int i = 0; i < n; i++) {
         Ordenacao_Exibir_Hierarquia(filhas[i], nivel_hierarquia + 1);
