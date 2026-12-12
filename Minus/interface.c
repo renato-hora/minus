@@ -31,7 +31,6 @@ static void imprimir_opcoes_atributos(unsigned int mascara) {
     }
 }
 
-
 static void imprimir_lancamento(const Lancamento *l) {
     char str_attr[128];
     Lancamento_Formatar_Atributos(l, str_attr, sizeof(str_attr));
@@ -945,6 +944,94 @@ void Menu_Extrato(const Tabela_Contas *tabela, const Colecao_Lancamentos *coleca
     Extrato_Destruir(ext);
 }
 
+void Menu_Extrato_Periodo(const Tabela_Contas *tabela, const Colecao_Lancamentos *colecao) {
+    char codigo[64];
+    char data_ini[20];
+    char data_fim[20];
+
+    Limpar_Tela();
+    printf("================ EXTRATO POR PERIODO ================\n\n");
+    printf("Codigo da conta: ");
+    if (scanf(" %63s", codigo) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+
+    Conta *conta = Tabela_Contas_Buscar(tabela, codigo);
+    if (conta == NULL) {
+        printf("\n[ERRO] Conta nao encontrada.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    printf("\nData inicial\n");
+    if (!Ler_Data(data_ini, sizeof(data_ini))) {
+        printf("\n[ERRO] Data inicial invalida!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    printf("Data final\n");
+    if (!Ler_Data(data_fim, sizeof(data_fim))) {
+        printf("\n[ERRO] Data final invalida!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    if (strncmp(data_ini, data_fim, 10) > 0) {
+        printf("\n[ERRO] A data inicial nao pode ser posterior a data final!\n");
+        Esperar(1.5);
+        return;
+    }
+
+    Extrato *ext = Extrato_Criar_Periodo(colecao, conta, data_ini, data_fim);
+    if (!ext) {
+        printf("\n[ERRO] Falha ao gerar extrato do periodo.\n");
+        Esperar(1.5);
+        return;
+    }
+
+    int qtd = Extrato_Quantidade(ext);
+    Limpar_Tela();
+    printf("================ EXTRATO: %s - %s ================\n",
+           Conta_Obter_Codigo(conta), Conta_Obter_Nome(conta));
+    printf("Periodo: %.10s a %.10s\n\n", data_ini, data_fim);
+
+    if (qtd == 0) {
+        printf("Nenhuma movimentacao encontrada no periodo informado.\n\n");
+    } else {
+        printf("%-10s | %-6s | %-28s | %12s | %14s\n",
+               "Data", "ID", "Descricao", "Movimento", "Saldo Acum.");
+        printf("-----------+--------+------------------------------+--------------+---------------\n");
+
+        for (int i = 0; i < qtd; i++) {
+            const Lancamento *l = Extrato_Obter_Lancamento(ext, i);
+            long long var = Extrato_Obter_Variacao_Conta(ext, i);
+            long long saldo = Extrato_Obter_Saldo_Acumulado(ext, i);
+
+            printf("%.10s | %-6d | %-28.28s | %+9.2f | %11.2f\n",
+                   Lancamento_Obter_Data_Hora(l),
+                   Lancamento_Obter_Id(l),
+                   Lancamento_Obter_Descricao(l),
+                   (double) var / 100.0,
+                   (double) saldo / 100.0);
+        }
+        printf("-----------+--------+------------------------------+--------------+---------------\n");
+        printf("Saldo final do periodo: R$ %.2f\n\n",
+               (double) Extrato_Obter_Saldo_Acumulado(ext, qtd - 1) / 100.0);
+    }
+
+    Extrato_Destruir(ext);
+    printf("Pressione [0] e Enter para voltar: ");
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+}
+
 void Menu_Listar_Agendamentos(const Fila_Agendamentos *agendamentos) {
     Limpar_Tela();
     printf("================ LANCAMENTOS AGENDADOS ================\n\n");
@@ -1439,7 +1526,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[13] Marcar/desmarcar atributos\n");
     printf("[14] Filtrar por atributos\n");
     printf("[15] Balancete de verificacao\n");
-    printf("[16] Relatorio de metas e investimentos\n\n\n");
+    printf("[16] Relatorio de metas e investimentos\n");
+    printf("[17] Extrato por periodo\n\n\n");
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
@@ -1465,6 +1553,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 14) Menu_Filtrar_Por_Atributos(colecao, agendamentos);
     else if (opt == 15) Menu_Balancete(categorias, 5, colecao);
     else if (opt == 16) Menu_Relatorio_Investimentos(categorias, tabela, colecao);
+    else if (opt == 17) Menu_Extrato_Periodo(tabela, colecao);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;
