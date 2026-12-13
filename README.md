@@ -46,6 +46,11 @@ valgrind --leak-check=full ./minus
 - **Persistência em arquivo binário** (`arquivo.c`): carregamento automático ao abrir o programa e salvamento automático ao encerrar (`[0] Desligar o MINUS`) no arquivo `minus.dat` (número mágico `MNS`, versão `1`, tipos fixos `<stdint.h>` e rejeição segura de arquivos corrompidos ou truncados).
 - **Importação de extrato CSV** (`importacaoCSV.c`): leitura de arquivos texto no formato `data;descricao;valor` (com data `AAAA/MM/DD` ou `AAAA-MM-DD`), permitindo escolher contrapartida única ou linha a linha e reportando/pulando linhas malformadas.
 - **Atributos com operadores bit-a-bit** (`lancamentos.c`, `interface.c`): marcação/desmarcação (`[13]`) e filtro combinado (`[14]`, suportando *deve ter* `[+]` e *não deve ter* `[-]`) para os atributos `Conciliado`, `Estornado`, `Agendado`, `Importado` e `Revisao`, persistidos no arquivo binário.
+- **Relatórios da Fase 4:**
+  - **`[15] Balancete de verificação`** (`balancete.c`): lista todas as contas (com agregação hierárquica nas agrupadoras) com débitos, créditos, saldo devedor e saldo credor em todo o período ou em um intervalo de datas, comprovando o fechamento das partidas dobradas.
+  - **`[16] Relatório de metas e investimentos`** (`relatorio_investimentos.c`): painel interativo com distribuição de ativos em gráfico de barras ASCII, acompanhamento de carteira (capital investido, valor atual, lucro/perda e rentabilidade) e evolução mensal comparada a metas configuráveis de valor (R$) e poupança/aporte (% da receita).
+  - **`[17] Extrato por período`** (`extrato.c`): movimentações de uma conta entre duas datas em ordem cronológica, com variação por lançamento e saldo acumulado linha a linha.
+  - **`[18] Despesas por categoria`** (`relatorio_despesas.c`): ranking de despesas agrupadas por categoria no período escolhido, com percentual de participação e gráfico de barras ASCII.
 
 ---
 
@@ -85,7 +90,7 @@ data;descricao;valor
 O repositório inclui dois arquivos prontos dentro de `Minus/` para testes e demonstração ao vivo:
 
 ### 1. Base completa de 4 meses (`Minus/dados_demo.dat`)
-Contém um cenário realista de **Setembro a Dezembro de 2026** com 29 subcontas (até 3 níveis hierárquicos, incluindo `4.1` a `4.10`), 62 lançamentos efetivados (incluindo múltiplas partidas e todos os 5 atributos de bits) e 4 agendamentos futuros.
+Contém um cenário realista de **Setembro a Dezembro de 2026** com 32 subcontas (até 3 níveis hierárquicos, incluindo `4.1` a `4.10` e `1.4 Investimentos`), 74 lançamentos efetivados (incluindo múltiplas partidas, estorno, aportes/rendimentos e todos os 5 atributos de bits) e 4 agendamentos futuros.
 
 Para executar o sistema com essa base carregada:
 
