@@ -166,7 +166,8 @@ int Relatorio_Exibir_Despesas_Por_Categoria(const Conta *raiz_despesa,
     if (ajustes != 0) {
         printf("%-*s %*.2f\n", LARG_COD + 1 + LARG_NOME, "Estornos/ajustes", LARG_TOTAL, (double) ajustes / 100.0);
     }
-    printf("%-*s %*.2f\n", LARG_COD + 1 + LARG_NOME, "TOTAL DE DESPESAS", LARG_TOTAL, (double) (bruto + ajustes) / 100.0);
+    printf("%-*s %*.2f\n", LARG_COD + 1 + LARG_NOME, "TOTAL DE DESPESAS", LARG_TOTAL,
+           (double) (bruto + ajustes) / 100.0);
 
     free(itens);
     return 1;
