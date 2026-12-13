@@ -536,23 +536,64 @@ Considerando $V_a$ o total de nós na subárvore de Ativos, $N_a$ o número de s
 
 ---
 
-## 2. Otimizações de Desempenho e Robustez na Fase 4 (`arquivo.c`, `interface.c` e `contas.c`)
+## 2. Relatório Obrigatório: Balancete de Verificação (`balancete.h` / `balancete.c` e `interface.c`)
 
-### 2.1. Validação de IDs Duplicados com Conjunto Hash (`Conjunto_Ids` em `arquivo.c`)
+### (a) Quais estruturas de dados foram escolhidas e para quê
+
+* **TAD opaco `Balancete`** (struct definida só em `balancete.c`, sem `printf`): guarda o resultado já calculado; `interface.c` apenas formata a saída pelos getters.
+* **Vetor dinâmico plano de `Linha_Balancete`** (`conta`, `nivel`, `pai`, `debitos`, `creditos`), com crescimento por duplicação (`realloc`, capacidade inicial 16). Ele é preenchido por uma DFS recursiva em pré-ordem sobre a árvore de contas; as filhas de cada nó são copiadas para um vetor temporário e ordenadas com `qsort` (`Ordenacao_Comparar_Contas`), então a ordem numérica (`1.2` antes de `1.10`) é a mesma do plano de contas. O campo `pai` guarda o **índice** da linha pai no vetor.
+* **Vetor auxiliar de índice (`Entrada_Indice` = código + posição)**, ordenado por código com `qsort` e consultado com `bsearch`. É temporário: é criado e liberado dentro de `Balancete_Gerar`.
+* **Acumuladores em `unsigned long long` (centavos)**: débitos, créditos, e os totais de saldos devedores e credores.
+
+### (b) Por que atendem melhor que as alternativas consideradas
+
+1. **Calcular o período do zero vs. reutilizar `Conta_Calcular_Saldo_Centavos`:** o saldo guardado na `Conta` é acumulado desde sempre e só tem um número por conta, sem separar débito de crédito. O balancete precisa de débitos e créditos *dentro de um intervalo de datas*, então é preciso reprocessar as partidas dos lançamentos do período.
+2. **`bsearch` no índice ordenado vs. busca linear por partida:** para cada partida precisamos achar a linha da conta. A busca linear custaria O(V) por partida (O(M·P·V) no total); com o índice ordenado cai para O(log V). A `Tabela_Contas` (hash) não foi usada porque `Balancete_Gerar` não a recebe e o índice já é necessário para a ordenação hierárquica.
+3. **Vetor plano com índice do pai vs. agregar recursivamente por nó:** como a pré-ordem garante que todo descendente tem índice maior que o do ancestral, basta um único laço de trás para frente somando cada linha no pai. Isso agrega toda a hierarquia em O(V), sem recursão adicional e sem recalcular subárvores (que custaria O(V·H)).
+4. **Totais somados só nas contas folha (`COM_VALOR`):** contas agrupadoras já exibem a soma das filhas; somá-las nos totais contaria o mesmo valor duas vezes.
+5. **Duas provas de fechamento em `Balancete_Fecha`:** (i) Σ débitos = Σ créditos e (ii) Σ saldos devedores = Σ saldos credores, além de exigir **zero partidas ignoradas** (partida em conta inexistente ou agrupadora). Assim, um lançamento corrompido ou uma conta removida faz o balancete acusar erro em vez de "fechar" por acaso.
+6. **Inteiros em centavos (`unsigned long long`) vs. `double`:** a soma de milhares de partidas é exata, sem diferença de R$ 0,01. Como `Ler_Valor_Centavos` limita cada valor a 12 dígitos de reais, não há risco de overflow nas somas.
+7. **TAD sem I/O:** separa a regra contábil da formatação, no mesmo padrão dos demais TADs (`Extrato`, `Relatorio_Investimentos`).
+8. **Período por comparação de strings:** as datas `AAAA/MM/DD` são comparadas com `strncmp` nos 10 primeiros caracteres, o que é cronológico por construção. "Todo o período" usa as sentinelas `0000/00/00` e `9999/99/99`. Considera apenas lançamentos efetivados (agendamentos ainda não afetam os saldos).
+
+### (c) Custo (tempo de execução e espaço) das operações principais
+
+Sendo V = nº de contas, F = maior nº de filhas de uma conta, H = altura da árvore, M = lançamentos efetivados e P = partidas por lançamento:
+
+| Operação | Tempo | Espaço auxiliar |
+| :--- | :---: | :---: |
+| Montagem das linhas (`adicionar_conta`, DFS + `qsort` das filhas) | O(V log F) | O(V) + O(H·F) temporário |
+| Construção e ordenação do índice | O(V log V) | O(V) temporário |
+| Acumulação das partidas do período (`bsearch`) | O(M·P·log V) | O(1) |
+| Agregação hierárquica (laço reverso) | O(V) | O(1) |
+| Totais e `Balancete_Fecha` | O(V) / O(1) | O(1) |
+| **`Balancete_Gerar` (total)** | **O(V log V + M·P·log V)** | **O(V + H·F)** |
+| Getters (`Obter_*`) | O(1) | O(1) |
+| `Balancete_Destruir` | O(1) | O(1) |
+
+Observação: cada comparação de código custa O(L), com L ≤ 63 (tamanho máximo do código), tratado como constante. O acesso sequencial à coleção custa O(1) por lançamento graças ao cache de cursor.
+
+### Evidência (base `dados_demo.dat`)
+Todo o período: débitos = créditos = R$ 57.735,60 e saldos devedores = credores = R$ 31.245,55 → "O balancete FECHA". Outubro/2026: R$ 12.386,70 e R$ 6.367,35, também fechando.
+
+## 3. Otimizações de Desempenho e Robustez na Fase 4 (`arquivo.c`, `interface.c` e `contas.c`)
+
+### 3.1. Validação de IDs Duplicados com Conjunto Hash (`Conjunto_Ids` em `arquivo.c`)
 - **Estrutura escolhida:** conjunto hash interno (`struct Conjunto_Ids`) de inteiros positivos com **endereçamento aberto e sondagem linear**, usando `0` como sentinela de posição vazia (já que todo ID válido de lançamento é estritamente maior que `0`), capacidade inicial `16` e expansão por duplicação (`capacidade * 2`) sempre que o fator de carga chega em $0{,}5$ (`quantidade * 2 >= capacidade`).
 - **Por que substituiu a versão da Fase 3:** na Fase 3, `Arquivo_Carregar` chamava `id_duplicado`, que percorria todos os lançamentos efetivados ($M$) e agendados ($A$) já carregados para cada novo registro lido do disco, gerando custo quadrático $\mathcal{O}((M + A)^2)$ mesmo em arquivos válidos. Com `Conjunto_Ids`, cada verificação e inserção de ID custa $\mathcal{O}(1)$ amortizado, reduzindo a verificação total na carga para $\mathcal{O}(M + A)$ de tempo médio e $\mathcal{O}(M + A)$ de espaço temporário (liberado imediatamente no final de `Arquivo_Carregar`).
 
-### 2.2. Otimização de Geração de IDs na Importação CSV (`Menu_Importar_Extrato` em `interface.c`)
+### 3.2. Otimização de Geração de IDs na Importação CSV (`Menu_Importar_Extrato` em `interface.c`)
 - **Mudança:** na Fase 3, `Obter_Proximo_Id` era chamado dentro do laço para cada uma das $V$ linhas válidas do CSV, varrendo toda a coleção e a fila a cada linha em $\mathcal{O}(V \times (M + A))$. Na Fase 4, `proximo_id` passou a ser calculado **uma única vez** antes do laço e incrementado em `1` (`proximo_id++`) a cada lançamento importado, reduzindo o custo para $\mathcal{O}(M + A + V)$.
 
-### 2.3. Robustez de Entrada, Memória e Limpeza
+### 3.3. Robustez de Entrada, Memória e Limpeza
 - **Prevenção de *overflow* em `Ler_Valor_Centavos` (`interface.c`):** após ignorar zeros à esquerda, a parte inteira fica limitada a no máximo **12 dígitos** (até R$ 999.999.999.999,99), alinhada a `importacaoCSV.c`. Isso bloqueia qualquer *signed integer overflow* em `atoll` e `reais * 100`, mantendo margem segura para acumular milhares de lançamentos em `long long` centavos.
 - **Proteção contra `EOF` e *double-free* (`interface.c`):** todos os laços de leitura em `Menu_Principal` e nos submenus agora verificam `EOF` e `feof(stdin)` (encerrando sem loop infinito em entradas redirecionadas e testes com Valgrind), todas as chamadas `scanf` checam retorno (zero warnings `-Wunused-result` no GCC Linux) e os caminhos de erro em `Menu_Importar_Extrato` e `Menu_Criar_Conta` evitam *double-free* e *dangling pointers*.
 - **Remoção de código morto (`contas.c` / `contas.h`):** removidas `Conta_Buscar_Subconta` e `Conta_Exibir_Hierarquia`, que já haviam sido totalmente substituídas por `Tabela_Contas_Buscar` e `Ordenacao_Exibir_Hierarquia`, tornando `contas.c` um TAD puro sem chamadas a `printf`.
 
-### 2.4. Massa de Dados de Demonstração (`Minus/dados_demo.dat` e `Minus/extrato_demo.csv`)
+### 3.4. Massa de Dados de Demonstração (`Minus/dados_demo.dat` e `Minus/extrato_demo.csv`)
 - **`dados_demo.dat`:** base realista de **4 meses** (setembro a dezembro de 2026) gerada via `Arquivo_Salvar`, com **32 subcontas** em até 3 níveis hierárquicos (incluindo `4.1` a `4.10` para exercitar a ordenação numérica e `1.4 Investimentos` com renda fixa e variável), **74 lançamentos efetivados** (abertura com 7 partidas, salários com desconto de INSS, pagamento misto, estorno, aportes/rendimentos e todos os 5 atributos de bits) e **4 agendamentos futuros**.
 - **`extrato_demo.csv`:** arquivo texto de teste com 7 movimentações válidas (datas com `/` e `-`, decimais com `,` e `.`, entradas, saídas e 1 lançamento futuro) e 3 linhas malformadas para demonstrar o relatório de erros.
+
 
 
 # Decisões de Arquitetura e Estruturas de Dados — Extrato de Conta por Período
