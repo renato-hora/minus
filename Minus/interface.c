@@ -9,6 +9,7 @@
 #include "importacaoCSV.h"
 #include "balancete.h"
 #include "relatorio_investimentos.h"
+#include "relatorio_despesas.h"
 
 static const struct {
     unsigned int flag;
@@ -1506,6 +1507,61 @@ void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabel
     }
 }
 
+void Menu_Despesas_Por_Categoria(Conta **categorias, const Colecao_Lancamentos *colecao) {
+    Limpar_Tela();
+    printf("================ DESPESAS POR CATEGORIA ================\n\n");
+    printf("[1] Todo o periodo\n[2] Informar periodo\n\n[0] Voltar\nOpcao: ");
+
+    int op = -1;
+    if (scanf("%d", &op) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+    if (op != 1 && op != 2) return;
+
+    char data_ini[20] = "0000/00/00 00:00:00";
+    char data_fim[20] = "9999/99/99 00:00:00";
+
+    if (op == 2) {
+        printf("\nData inicial\n");
+        if (!Ler_Data(data_ini, sizeof(data_ini))) {
+            printf("\n[ERRO] Data invalida!\n");
+            Esperar(1.5);
+            return;
+        }
+        printf("Data final\n");
+        if (!Ler_Data(data_fim, sizeof(data_fim))) {
+            printf("\n[ERRO] Data invalida!\n");
+            Esperar(1.5);
+            return;
+        }
+        if (strncmp(data_ini, data_fim, 10) > 0) {
+            printf("\n[ERRO] A data inicial nao pode ser posterior a data final!\n");
+            Esperar(1.5);
+            return;
+        }
+    }
+
+    Limpar_Tela();
+    printf("================ DESPESAS POR CATEGORIA ================\n");
+    if (op == 1) printf("Periodo: todo o periodo\n");
+    else printf("Periodo: %.10s a %.10s\n", data_ini, data_fim);
+    printf("Valores em R$. Considera apenas lancamentos efetivados.\n\n");
+
+    if (!Relatorio_Exibir_Despesas_Por_Categoria(categorias[3], colecao, data_ini, data_fim)) {
+        printf("[ERRO] Nao foi possivel gerar o relatorio.\n");
+    }
+
+    printf("\nPressione [0] e Enter para voltar: ");
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
+    Limpar_Buffer();
+}
+
 int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamentos *colecao,
                    Historico_Operacoes *historico, Fila_Agendamentos *agendamentos, char *data_atual) {
     Limpar_Tela();
@@ -1527,7 +1583,8 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[14] Filtrar por atributos\n");
     printf("[15] Balancete de verificacao\n");
     printf("[16] Relatorio de metas e investimentos\n");
-    printf("[17] Extrato por periodo\n\n\n");
+    printf("[17] Extrato por periodo\n");
+    printf("[18] Despesas por categoria\n\n\n");
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
@@ -1554,6 +1611,7 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     else if (opt == 15) Menu_Balancete(categorias, 5, colecao);
     else if (opt == 16) Menu_Relatorio_Investimentos(categorias, tabela, colecao);
     else if (opt == 17) Menu_Extrato_Periodo(tabela, colecao);
+    else if (opt == 18) Menu_Despesas_Por_Categoria(categorias, colecao);
     else if (opt == 0) return SAIR;
 
     return CONTINUAR;
