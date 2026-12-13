@@ -553,3 +553,29 @@ Considerando $V_a$ o total de nós na subárvore de Ativos, $N_a$ o número de s
 ### 2.4. Massa de Dados de Demonstração (`Minus/dados_demo.dat` e `Minus/extrato_demo.csv`)
 - **`dados_demo.dat`:** base realista de **4 meses** (setembro a dezembro de 2026) gerada via `Arquivo_Salvar`, com **32 subcontas** em até 3 níveis hierárquicos (incluindo `4.1` a `4.10` para exercitar a ordenação numérica e `1.4 Investimentos` com renda fixa e variável), **74 lançamentos efetivados** (abertura com 7 partidas, salários com desconto de INSS, pagamento misto, estorno, aportes/rendimentos e todos os 5 atributos de bits) e **4 agendamentos futuros**.
 - **`extrato_demo.csv`:** arquivo texto de teste com 7 movimentações válidas (datas com `/` e `-`, decimais com `,` e `.`, entradas, saídas e 1 lançamento futuro) e 3 linhas malformadas para demonstrar o relatório de erros.
+
+
+# Decisões de Arquitetura e Estruturas de Dados — Extrato de Conta por Período
+
+## Funcionalidade — Extrato de Conta por Período com Saldo Acumulado (`extrato.h`, `extrato.c` e `interface.c`)
+
+### (a) Estruturas de dados escolhidas e finalidade
+
+* **Vetor dinâmico contíguo de itens do período (`Item_Periodo *itens_periodo` dentro de `struct Extrato`):** array alocado dinamicamente e redimensionado por duplicação de capacidade (`realloc`), onde cada entrada armazena o ponteiro não-proprietário para o lançamento (`const Lancamento *lancamento`), a variação líquida do lançamento na conta consultada (`variacao_centavos`) e o saldo acumulado até aquela linha (`saldo_acumulado_centavos`).
+* **Lista duplamente encadeada pré-existente (`No_Extrato`):** mantida na mesma `struct Extrato` para preservar compatibilidade com a navegação interativa registro a registro (`Menu_Extrato` / `Extrato_Avancar` / `Extrato_Voltar`).
+
+### (b) Por que atendem melhor que as alternativas consideradas
+
+* **Vetor dinâmico ordenado com `qsort` vs. Lista duplamente encadeada sem ordenação:** para exibir o **saldo acumulado linha a linha** entre duas datas, a ordem cronológica estrita é obrigatória — se um único lançamento estiver fora de ordem, todos os saldos acumulados subsequentes ficam incorretos. Embora a `Colecao_Lancamentos` já tente manter ordem na inserção, operações posicionais (`Colecao_Lancamentos_Inserir_Na_Posicao` ou `Substituir_Na_Posicao`) podem quebrar essa ordenação. Filtrar os registros do intervalo para um vetor contíguo permite ordená-los explicitamente por `(data_hora, id)` via `qsort`, calcular a soma de prefixos em uma única passada com excelente localidade de cache e oferecer acesso direto $O(1)$ por índice durante a renderização da tabela em `Menu_Extrato_Periodo`.
+* **Vetor dinâmico de itens vs. Recalcular saldos na interface durante a impressão:** encapsular a variação líquida (`variacao_na_conta`, respeitando a natureza devedora das contas iniciadas por `'1'` e `'4'` e credora das demais) e o saldo acumulado dentro do TAD `Extrato` evita misturar regras contábeis com código de formatação (`printf`) em `interface.c`, além de permitir consultar qualquer linha arbitrariamente sem reprocessar os lançamentos anteriores.
+* **Inteiros em centavos (`long long`) vs. `double`:** somar variações linha a linha em ponto flutuante acumula erros de arredondamento ao longo de períodos longos. Trabalhar integralmente em centavos garante precisão exata em cada linha e no saldo final do período.
+
+### (c) Custo das operações principais
+
+* **Construção do extrato por período (`Extrato_Criar_Periodo`):** $O(N \cdot P + K \log K)$, onde $N$ é o total de lançamentos efetivados na coleção, $P$ é o número médio de partidas por lançamento (verificadas na filtragem por conta e intervalo de datas) e $K$ é a quantidade de lançamentos encontrados dentro do período $[data\_inicial, data\_final]$ ($K \le N$). A ordenação via `qsort` custa $O(K \log K)$ e o cálculo sequencial do saldo acumulado linha a linha custa $O(K)$.
+* **Consulta de quantidade, lançamento, variação e saldo acumulado (`Extrato_Quantidade`, `Extrato_Obter_Lancamento`, `Extrato_Obter_Variacao_Conta`, `Extrato_Obter_Saldo_Acumulado`):** $O(1)$ por indexação direta no vetor contíguo `itens_periodo`.
+* **Liberação de memória (`Extrato_Destruir`):** $O(K)$ para liberar o vetor `itens_periodo` e a estrutura `Extrato`, sem destruir os `Lancamento *` (cuja posse permanece na `Colecao_Lancamentos`).
+### Legenda de grandezas
+- **K**: quantidade total de lançamentos na `Colecao_Lancamentos` percorridos na filtragem.
+- **N**: quantidade de lançamentos da conta selecionada que caem dentro do período `[data_inicial, data_final]`.
+- **P**: quantidade de partidas de um lançamento ao verificar se ele toca a conta e qual o valor/tipo.
