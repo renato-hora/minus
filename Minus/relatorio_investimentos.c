@@ -32,21 +32,19 @@ typedef struct {
 
 struct Relatorio_Investimentos {
     Item_Ativo *ativos;
-    int qtd_ativos;
+    const Conta *conta_filtro;
+    Item_Carteira *carteira;
+    Resumo_Mensal *meses;
     long long total_ativos_centavos;
     long long total_passivos_centavos;
     long long patrimonio_liq_centavos;
-
-    const Conta *conta_filtro;
-    Item_Carteira *carteira;
-    int qtd_carteira;
     long long total_carteira_saldo_inicial;
     long long total_carteira_aportado;
     long long total_carteira_valor_atual;
     long long total_carteira_rendimento;
     double total_carteira_rentabilidade;
-
-    Resumo_Mensal *meses;
+    int qtd_ativos;
+    int qtd_carteira;
     int qtd_meses;
     int cap_meses;
 };
