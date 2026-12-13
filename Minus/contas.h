@@ -14,15 +14,10 @@ void Conta_Destruir(Conta *conta);
 
 int Conta_Adicionar_Filha(Conta *pai, Conta *filha);
 
-Conta *Conta_Buscar_Subconta(Conta *raiz, const char *codigo_hierarquico);
-
 void Conta_Atualizar_Saldo(Conta *conta, long long valor_centavos, Tipo_Partida tipo);
 
 
 long long Conta_Calcular_Saldo_Centavos(const Conta *conta);
-
-void Conta_Exibir_Hierarquia(const Conta *conta, int nivel_hierarquia);
-
 
 const char *Conta_Obter_Codigo(const Conta *conta);
 

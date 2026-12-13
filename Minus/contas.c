@@ -1,6 +1,4 @@
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include "contas.h"
 #include "biblioteca.h"
 
@@ -60,17 +58,6 @@ int Conta_Adicionar_Filha(Conta *pai, Conta *filha) {
     return 1;
 }
 
-Conta *Conta_Buscar_Subconta(Conta *raiz, const char *codigo_hierarquico) {
-    if (!raiz || !codigo_hierarquico) return NULL;
-    if (strcmp(raiz->codigo_hierarquico, codigo_hierarquico) == 0) return raiz;
-
-    for (int i = 0; i < raiz->quantidade_filhas; i++) {
-        Conta *encontrada = Conta_Buscar_Subconta(raiz->contas_filhas[i], codigo_hierarquico);
-        if (encontrada) return encontrada;
-    }
-    return NULL;
-}
-
 long long Conta_Calcular_Saldo_Centavos(const Conta *conta) {
     if (!conta) return 0;
     long long total = conta->valor_centavos;
@@ -87,17 +74,6 @@ void Conta_Atualizar_Saldo(Conta *conta, long long valor_centavos, Tipo_Partida 
         conta->valor_centavos += (tipo == DEBITO) ? valor_centavos : -valor_centavos;
     } else {
         conta->valor_centavos += (tipo == CREDITO) ? valor_centavos : -valor_centavos;
-    }
-}
-
-void Conta_Exibir_Hierarquia(const Conta *conta, int nivel_hierarquia) {
-    if (!conta) return;
-    for (int i = 0; i < nivel_hierarquia; i++) printf("   ");
-    long long saldo = Conta_Calcular_Saldo_Centavos(conta);
-    printf("%s - %s: R$ %.2f\n", conta->codigo_hierarquico, conta->nome, saldo / 100.0);
-
-    for (int i = 0; i < conta->quantidade_filhas; i++) {
-        Conta_Exibir_Hierarquia(conta->contas_filhas[i], nivel_hierarquia + 1);
     }
 }
 
