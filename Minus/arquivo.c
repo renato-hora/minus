@@ -195,11 +195,56 @@ static int validar_contas_lancamento(const Lancamento *l, const Tabela_Contas *t
     return 1;
 }
 
-static int id_duplicado(const Lancamento *l, const Colecao_Lancamentos *colecao,
-                        const Fila_Agendamentos *agendamentos) {
-    int id = Lancamento_Obter_Id(l);
-    return Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id) != -1 ||
-           Fila_Agendamentos_Buscar_Posicao_Por_Id(agendamentos, id) != -1;
+typedef struct {
+    int *chaves;
+    size_t capacidade;
+    size_t quantidade;
+} Conjunto_Ids;
+
+static void conjunto_ids_destruir(Conjunto_Ids *c) {
+    free(c->chaves);
+    c->chaves = NULL;
+    c->capacidade = 0;
+    c->quantidade = 0;
+}
+
+static int conjunto_ids_expandir(Conjunto_Ids *c) {
+    size_t nova_cap = (c->capacidade == 0) ? 16 : (c->capacidade * 2);
+    int *novas = (int *) calloc(nova_cap, sizeof(int));
+    if (!novas) return 0;
+
+    for (size_t i = 0; i < c->capacidade; i++) {
+        int id = c->chaves[i];
+        if (id != 0) {
+            size_t idx = (size_t) (unsigned int) id % nova_cap;
+            while (novas[idx] != 0) {
+                idx = (idx + 1) % nova_cap;
+            }
+            novas[idx] = id;
+        }
+    }
+
+    free(c->chaves);
+    c->chaves = novas;
+    c->capacidade = nova_cap;
+    return 1;
+}
+
+static int conjunto_ids_inserir(Conjunto_Ids *c, int id) {
+    if (id <= 0) return 0;
+    if (c->quantidade * 2 >= c->capacidade) {
+        if (!conjunto_ids_expandir(c)) return -1;
+    }
+
+    size_t idx = (size_t) (unsigned int) id % c->capacidade;
+    while (c->chaves[idx] != 0) {
+        if (c->chaves[idx] == id) return 0;
+        idx = (idx + 1) % c->capacidade;
+    }
+
+    c->chaves[idx] = id;
+    c->quantidade++;
+    return 1;
 }
 
 int Arquivo_Salvar(const char *caminho, Conta **categorias, int quantidade_categorias,
@@ -297,11 +342,15 @@ int Arquivo_Carregar(const char *caminho, Tabela_Contas *tabela, Colecao_Lancame
         return ARQUIVO_ERRO;
     }
 
+    Conjunto_Ids ids = {NULL, 0, 0};
+
     for (uint32_t i = 0; i < total_lancamentos; i++) {
         Lancamento *l = carregar_lancamento(f);
-        if (!l || !validar_contas_lancamento(l, tabela) || id_duplicado(l, colecao, agendamentos) ||
+        if (!l || !validar_contas_lancamento(l, tabela) ||
+            conjunto_ids_inserir(&ids, Lancamento_Obter_Id(l)) != 1 ||
             !Colecao_Lancamentos_Adicionar(colecao, l)) {
             Lancamento_Destruir(l);
+            conjunto_ids_destruir(&ids);
             fclose(f);
             return ARQUIVO_ERRO;
         }
@@ -316,13 +365,17 @@ int Arquivo_Carregar(const char *caminho, Tabela_Contas *tabela, Colecao_Lancame
 
     for (uint32_t i = 0; i < total_agendamentos; i++) {
         Lancamento *l = carregar_lancamento(f);
-        if (!l || !validar_contas_lancamento(l, tabela) || id_duplicado(l, colecao, agendamentos) ||
+        if (!l || !validar_contas_lancamento(l, tabela) ||
+            conjunto_ids_inserir(&ids, Lancamento_Obter_Id(l)) != 1 ||
             !Fila_Agendamentos_Enfileirar(agendamentos, l)) {
             Lancamento_Destruir(l);
+            conjunto_ids_destruir(&ids);
             fclose(f);
             return ARQUIVO_ERRO;
         }
     }
+
+    conjunto_ids_destruir(&ids);
 
     uint8_t extra = 0;
     if (fread(&extra, sizeof(uint8_t), 1, f) == 1) {
