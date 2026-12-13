@@ -64,4 +64,6 @@ void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao
 void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabela,
                                   const Colecao_Lancamentos *colecao);
 
+void Menu_Despesas_Por_Categoria(Conta **categorias, const Colecao_Lancamentos *colecao);
+
 #endif
