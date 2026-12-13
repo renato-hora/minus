@@ -1,19 +1,21 @@
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "relatorio_investimentos.h"
 
-#define COR_RESET "\033[0m"
-#define COR_VERDE "\033[32m"
-#define COR_VERMELHO "\033[31m"
-#define COR_AMARELO "\033[33m"
-#define COR_CIANO "\033[36m"
-#define COR_NEGRITO "\033[1m"
-
 typedef struct {
     const Conta *conta;
     long long saldo_centavos;
+    double percentual;
 } Item_Ativo;
+
+typedef struct {
+    const Conta *conta;
+    long long saldo_inicial_centavos;
+    long long aportado_centavos;
+    long long valor_atual_centavos;
+    long long rendimento_centavos;
+    double rentabilidade_pct;
+} Item_Carteira;
 
 typedef struct {
     char mes[8];
@@ -21,6 +23,33 @@ typedef struct {
     long long despesa_centavos;
     long long aportado_centavos;
 } Resumo_Mensal;
+
+typedef struct {
+    long long saldo_inicial_centavos;
+    long long aportado_centavos;
+    long long rendimento_centavos;
+} Fluxo_Classificado;
+
+struct Relatorio_Investimentos {
+    Item_Ativo *ativos;
+    int qtd_ativos;
+    long long total_ativos_centavos;
+    long long total_passivos_centavos;
+    long long patrimonio_liq_centavos;
+
+    const Conta *conta_filtro;
+    Item_Carteira *carteira;
+    int qtd_carteira;
+    long long total_carteira_saldo_inicial;
+    long long total_carteira_aportado;
+    long long total_carteira_valor_atual;
+    long long total_carteira_rendimento;
+    double total_carteira_rentabilidade;
+
+    Resumo_Mensal *meses;
+    int qtd_meses;
+    int cap_meses;
+};
 
 static long long arredondar_centavos(double x) {
     return (x >= 0.0) ? (long long) (x + 0.5) : (long long) (x - 0.5);
@@ -31,23 +60,6 @@ static int codigo_pertence_subarvore(const char *codigo, const char *prefixo) {
     size_t len = strlen(prefixo);
     if (strncmp(codigo, prefixo, len) != 0) return 0;
     return codigo[len] == '\0' || codigo[len] == '.';
-}
-
-static void imprimir_barra(double percentual, int largura, const char *cor) {
-    double pct = percentual;
-    if (pct < 0.0) pct = 0.0;
-    if (pct > 100.0) pct = 100.0;
-
-    int cheios = (int) ((pct / 100.0) * (double) largura + 0.5);
-    if (cheios < 0) cheios = 0;
-    if (cheios > largura) cheios = largura;
-    if (cheios == largura && pct < 100.0 && largura > 0) cheios = largura - 1;
-
-    printf("[%s", cor);
-    for (int i = 0; i < cheios; i++) printf("#");
-    printf("%s", COR_RESET);
-    for (int i = cheios; i < largura; i++) printf("-");
-    printf("]");
 }
 
 static int coletar_contas_folha(const Conta *conta, const Conta ***lista, int *qtd, int *cap) {
@@ -81,256 +93,204 @@ static int comparar_ativos_desc(const void *a, const void *b) {
     return strcmp(Conta_Obter_Codigo(ia->conta), Conta_Obter_Codigo(ib->conta));
 }
 
-void Relatorio_Exibir_Distribuicao_Ativos(const Conta *raiz_ativo, const Conta *raiz_passivo) {
-    if (!raiz_ativo) return;
+static int buscar_ou_criar_mes(Relatorio_Investimentos *rel, const char *mes_str) {
+    for (int i = rel->qtd_meses - 1; i >= 0; i--) {
+        if (strcmp(rel->meses[i].mes, mes_str) == 0) return i;
+    }
 
+    if (rel->qtd_meses == rel->cap_meses) {
+        int nova_cap = (rel->cap_meses == 0) ? 8 : (rel->cap_meses * 2);
+        Resumo_Mensal *temp = (Resumo_Mensal *) realloc(rel->meses, (size_t) nova_cap * sizeof(Resumo_Mensal));
+        if (!temp) return -1;
+        rel->meses = temp;
+        rel->cap_meses = nova_cap;
+    }
+
+    int idx = rel->qtd_meses++;
+    strncpy(rel->meses[idx].mes, mes_str, 7);
+    rel->meses[idx].mes[7] = '\0';
+    rel->meses[idx].receita_centavos = 0;
+    rel->meses[idx].despesa_centavos = 0;
+    rel->meses[idx].aportado_centavos = 0;
+    return idx;
+}
+
+static Fluxo_Classificado classificar_fluxo_lancamento(const Lancamento *l, const char *prefixo_alvo) {
+    Fluxo_Classificado fluxo = {0, 0, 0};
+    if (!l || !prefixo_alvo) return fluxo;
+
+    int qtd_p = Lancamento_Obter_Quantidade_Partidas(l);
+    long long delta_alvo = 0;
+
+    for (int j = 0; j < qtd_p; j++) {
+        const Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+        if (!p) continue;
+        const char *cod = Partida_Obter_Codigo_Conta(p);
+        if (!cod) continue;
+
+        if (codigo_pertence_subarvore(cod, prefixo_alvo)) {
+            long long val = (long long) Partida_Obter_Valor_Centavos(p);
+            delta_alvo += (Partida_Obter_Tipo(p) == DEBITO) ? val : -val;
+        }
+    }
+
+    if (delta_alvo == 0) return fluxo;
+
+    Tipo_Partida lado_oposto = (delta_alvo > 0) ? CREDITO : DEBITO;
+    long long op_res = 0;
+    long long op_pl = 0;
+    long long op_ap = 0;
+
+    for (int j = 0; j < qtd_p; j++) {
+        const Partida *p = Lancamento_Obter_Partida_Indice(l, j);
+        if (!p || Partida_Obter_Tipo(p) != lado_oposto) continue;
+        const char *cod = Partida_Obter_Codigo_Conta(p);
+        if (!cod || codigo_pertence_subarvore(cod, prefixo_alvo)) continue;
+
+        long long val = (long long) Partida_Obter_Valor_Centavos(p);
+        if (cod[0] == '3' || cod[0] == '4') {
+            op_res += val;
+        } else if (cod[0] == '5') {
+            op_pl += val;
+        } else if (cod[0] == '1' || cod[0] == '2') {
+            op_ap += val;
+        }
+    }
+
+    long long total_op = op_res + op_pl + op_ap;
+    if (total_op == 0) {
+        fluxo.aportado_centavos = delta_alvo;
+        return fluxo;
+    }
+
+    if (op_res == 0 && op_pl > 0) {
+        fluxo.saldo_inicial_centavos = delta_alvo;
+        return fluxo;
+    }
+
+    if (op_res == 0 && op_pl == 0) {
+        fluxo.aportado_centavos = delta_alvo;
+        return fluxo;
+    }
+
+    if (op_ap == 0 && op_pl == 0) {
+        fluxo.rendimento_centavos = delta_alvo;
+        return fluxo;
+    }
+
+    long long alvo = (delta_alvo > 0) ? delta_alvo : -delta_alvo;
+    long long sinal = (delta_alvo > 0) ? 1 : -1;
+
+    if (total_op == alvo) {
+        fluxo.rendimento_centavos = sinal * op_res;
+        fluxo.saldo_inicial_centavos = sinal * op_pl;
+        fluxo.aportado_centavos = sinal * op_ap;
+        return fluxo;
+    }
+
+    long long parte_res = arredondar_centavos(((double) alvo * (double) op_res) / (double) total_op);
+    long long parte_pl = arredondar_centavos(((double) alvo * (double) op_pl) / (double) total_op);
+    if (parte_res + parte_pl > alvo) parte_pl = alvo - parte_res;
+    long long parte_ap = alvo - parte_res - parte_pl;
+
+    fluxo.rendimento_centavos = sinal * parte_res;
+    fluxo.saldo_inicial_centavos = sinal * parte_pl;
+    fluxo.aportado_centavos = sinal * parte_ap;
+    return fluxo;
+}
+
+static int preencher_distribuicao_ativos(Relatorio_Investimentos *rel,
+                                         const Conta *raiz_ativo,
+                                         const Conta *raiz_passivo) {
     const Conta **folhas = NULL;
     int qtd = 0;
     int cap = 0;
     if (!coletar_contas_folha(raiz_ativo, &folhas, &qtd, &cap)) {
         free(folhas);
-        printf("[ERRO] Falha de memoria ao coletar ativos.\n");
-        return;
+        return 0;
     }
 
-    printf("%s--- 1. ONDE ESTA MEU DINHEIRO (ATIVOS 1.*) ---%s\n", COR_CIANO, COR_RESET);
-    if (qtd == 0) {
-        printf("Nenhuma subconta de Ativo cadastrada.\n\n");
-        free(folhas);
-        return;
-    }
-
-    Item_Ativo *itens = (Item_Ativo *) malloc((size_t) qtd * sizeof(Item_Ativo));
-    if (!itens) {
-        free(folhas);
-        printf("[ERRO] Falha de memoria ao montar distribuicao.\n");
-        return;
-    }
-
-    long long soma_positivos = 0;
-    for (int i = 0; i < qtd; i++) {
-        itens[i].conta = folhas[i];
-        itens[i].saldo_centavos = Conta_Calcular_Saldo_Centavos(folhas[i]);
-        if (itens[i].saldo_centavos > 0) {
-            soma_positivos += itens[i].saldo_centavos;
+    if (qtd > 0) {
+        rel->ativos = (Item_Ativo *) malloc((size_t) qtd * sizeof(Item_Ativo));
+        if (!rel->ativos) {
+            free(folhas);
+            return 0;
         }
-    }
+        rel->qtd_ativos = qtd;
 
-    qsort(itens, (size_t) qtd, sizeof(Item_Ativo), comparar_ativos_desc);
-
-    for (int i = 0; i < qtd; i++) {
-        double pct = 0.0;
-        if (soma_positivos > 0 && itens[i].saldo_centavos > 0) {
-            pct = ((double) itens[i].saldo_centavos * 100.0) / (double) soma_positivos;
-        }
-        const char *cor = (itens[i].saldo_centavos < 0) ? COR_VERMELHO : COR_CIANO;
-        printf("%-6s %-18.18s ", Conta_Obter_Codigo(itens[i].conta), Conta_Obter_Nome(itens[i].conta));
-        imprimir_barra(pct, 20, cor);
-        printf(" %5.1f%%   R$ %10.2f\n", pct, (double) itens[i].saldo_centavos / 100.0);
-    }
-
-    long long total_ativos = Conta_Calcular_Saldo_Centavos(raiz_ativo);
-    long long total_passivos = raiz_passivo ? Conta_Calcular_Saldo_Centavos(raiz_passivo) : 0;
-    long long patrimonio_liq = total_ativos - total_passivos;
-
-    printf("-----------------------------------------------------------------------------\n");
-    printf("ATIVOS: R$ %.2f  |  PASSIVOS: R$ %.2f  |  %sPATRIMONIO LIQ: R$ %.2f%s\n\n",
-           (double) total_ativos / 100.0,
-           (double) total_passivos / 100.0,
-           (patrimonio_liq >= 0) ? COR_VERDE : COR_VERMELHO,
-           (double) patrimonio_liq / 100.0,
-           COR_RESET);
-
-    free(itens);
-    free(folhas);
-}
-
-static void calcular_fluxo_conta_invest(const char *codigo_conta, const Colecao_Lancamentos *colecao,
-                                        long long *aportado_out, long long *rendimento_out) {
-    long long aportado = 0;
-    long long rendimento = 0;
-    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
-
-    for (int i = 0; i < total; i++) {
-        const Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
-        if (!l) continue;
-
-        int qtd_p = Lancamento_Obter_Quantidade_Partidas(l);
-        long long delta = 0;
-        int tocou = 0;
-        int eh_resultado = 0;
-
-        for (int j = 0; j < qtd_p; j++) {
-            const Partida *p = Lancamento_Obter_Partida_Indice(l, j);
-            if (!p) continue;
-            const char *cod = Partida_Obter_Codigo_Conta(p);
-            if (!cod) continue;
-
-            if (strcmp(cod, codigo_conta) == 0) {
-                long long val = (long long) Partida_Obter_Valor_Centavos(p);
-                delta += (Partida_Obter_Tipo(p) == DEBITO) ? val : -val;
-                tocou = 1;
-            } else if (cod[0] == '3' || cod[0] == '4') {
-                eh_resultado = 1;
+        long long soma_positivos = 0;
+        for (int i = 0; i < qtd; i++) {
+            rel->ativos[i].conta = folhas[i];
+            rel->ativos[i].saldo_centavos = Conta_Calcular_Saldo_Centavos(folhas[i]);
+            rel->ativos[i].percentual = 0.0;
+            if (rel->ativos[i].saldo_centavos > 0) {
+                soma_positivos += rel->ativos[i].saldo_centavos;
             }
         }
 
-        if (tocou) {
-            if (eh_resultado) rendimento += delta;
-            else aportado += delta;
+        qsort(rel->ativos, (size_t) qtd, sizeof(Item_Ativo), comparar_ativos_desc);
+
+        if (soma_positivos > 0) {
+            for (int i = 0; i < qtd; i++) {
+                if (rel->ativos[i].saldo_centavos > 0) {
+                    rel->ativos[i].percentual =
+                            ((double) rel->ativos[i].saldo_centavos * 100.0) / (double) soma_positivos;
+                }
+            }
         }
     }
 
-    *aportado_out = aportado;
-    *rendimento_out = rendimento;
+    free(folhas);
+    rel->total_ativos_centavos = Conta_Calcular_Saldo_Centavos(raiz_ativo);
+    rel->total_passivos_centavos = raiz_passivo ? Conta_Calcular_Saldo_Centavos(raiz_passivo) : 0;
+    rel->patrimonio_liq_centavos = rel->total_ativos_centavos - rel->total_passivos_centavos;
+    return 1;
 }
 
-void Relatorio_Exibir_Carteira_Investimentos(const Conta *conta_invest, const Colecao_Lancamentos *colecao,
-                                             long long meta_centavos) {
-    if (!conta_invest || !colecao) return;
-
+static int inicializar_carteira(Relatorio_Investimentos *rel, const Conta *conta_filtro) {
     const Conta **folhas = NULL;
     int qtd = 0;
     int cap = 0;
-    if (!coletar_contas_folha(conta_invest, &folhas, &qtd, &cap)) {
+    if (!coletar_contas_folha(conta_filtro, &folhas, &qtd, &cap)) {
         free(folhas);
-        printf("[ERRO] Falha de memoria ao analisar carteira.\n");
-        return;
+        return 0;
     }
 
-    printf("%s--- 2. CARTEIRA DE INVESTIMENTOS (%s - %s) ---%s\n",
-           COR_CIANO, Conta_Obter_Codigo(conta_invest), Conta_Obter_Nome(conta_invest), COR_RESET);
-
-    if (qtd == 0) {
-        printf("Nenhuma subconta que recebe valores dentro de '%s'.\n\n", Conta_Obter_Codigo(conta_invest));
-        free(folhas);
-        return;
-    }
-
-    printf("%-22s | %11s | %11s | %12s | %7s\n",
-           "Conta", "Aportado", "Valor Atual", "Lucro/Perda", "Rentab.");
-    printf("-----------------------+-------------+-------------+--------------+--------\n");
-
-    long long total_aportado = 0;
-    long long total_atual = 0;
-    long long total_rendimento = 0;
-
-    for (int i = 0; i < qtd; i++) {
-        const char *cod = Conta_Obter_Codigo(folhas[i]);
-        const char *nome = Conta_Obter_Nome(folhas[i]);
-        long long aportado = 0;
-        long long rendimento = 0;
-        calcular_fluxo_conta_invest(cod, colecao, &aportado, &rendimento);
-        long long atual = Conta_Calcular_Saldo_Centavos(folhas[i]);
-
-        total_aportado += aportado;
-        total_atual += atual;
-        total_rendimento += rendimento;
-
-        double rentab = (aportado > 0) ? (((double) rendimento * 100.0) / (double) aportado) : 0.0;
-        const char *cor = (rendimento > 0) ? COR_VERDE : ((rendimento < 0) ? COR_VERMELHO : COR_RESET);
-
-        char rotulo[32];
-        snprintf(rotulo, sizeof(rotulo), "%s %s", cod, nome);
-
-        printf("%-22.22s | R$ %8.2f | R$ %8.2f | %sR$ %+9.2f%s | %s%+6.1f%%%s\n",
-               rotulo,
-               (double) aportado / 100.0,
-               (double) atual / 100.0,
-               cor, (double) rendimento / 100.0, COR_RESET,
-               cor, rentab, COR_RESET);
-    }
-
-    double rentab_total = (total_aportado > 0)
-                              ? (((double) total_rendimento * 100.0) / (double) total_aportado)
-                              : 0.0;
-    const char *cor_tot = (total_rendimento > 0) ? COR_VERDE : ((total_rendimento < 0) ? COR_VERMELHO : COR_RESET);
-
-    printf("-----------------------+-------------+-------------+--------------+--------\n");
-    printf("%s%-22s%s | R$ %8.2f | R$ %8.2f | %sR$ %+9.2f%s | %s%+6.1f%%%s\n\n",
-           COR_NEGRITO, "TOTAL CARTEIRA", COR_RESET,
-           (double) total_aportado / 100.0,
-           (double) total_atual / 100.0,
-           cor_tot, (double) total_rendimento / 100.0, COR_RESET,
-           cor_tot, rentab_total, COR_RESET);
-
-    if (meta_centavos > 0) {
-        double pct_meta = (total_atual > 0)
-                              ? (((double) total_atual * 100.0) / (double) meta_centavos)
-                              : 0.0;
-        const char *cor_meta = (total_atual >= meta_centavos) ? COR_VERDE : COR_AMARELO;
-
-        printf("Meta da Carteira       | ");
-        imprimir_barra(pct_meta, 20, cor_meta);
-        printf(" %5.1f%% | R$ %.2f / R$ %.2f\n",
-               pct_meta, (double) total_atual / 100.0, (double) meta_centavos / 100.0);
-
-        if (total_atual >= meta_centavos) {
-            printf("                         %s[META ATINGIDA! Excedente: +R$ %.2f]%s\n\n",
-                   COR_VERDE, (double) (total_atual - meta_centavos) / 100.0, COR_RESET);
-        } else {
-            printf("                         %sFaltam R$ %.2f  [EM ANDAMENTO]%s\n\n",
-                   COR_AMARELO, (double) (meta_centavos - total_atual) / 100.0, COR_RESET);
+    if (qtd > 0) {
+        rel->carteira = (Item_Carteira *) calloc((size_t) qtd, sizeof(Item_Carteira));
+        if (!rel->carteira) {
+            free(folhas);
+            return 0;
+        }
+        rel->qtd_carteira = qtd;
+        for (int i = 0; i < qtd; i++) {
+            rel->carteira[i].conta = folhas[i];
+            rel->carteira[i].valor_atual_centavos = Conta_Calcular_Saldo_Centavos(folhas[i]);
         }
     }
 
     free(folhas);
+    return 1;
 }
 
-static int buscar_ou_criar_mes(Resumo_Mensal **meses, int *qtd, int *cap, const char *mes_str) {
-    for (int i = 0; i < *qtd; i++) {
-        if (strcmp((*meses)[i].mes, mes_str) == 0) return i;
-    }
-
-    if (*qtd == *cap) {
-        int nova_cap = (*cap == 0) ? 8 : (*cap * 2);
-        Resumo_Mensal *temp = (Resumo_Mensal *) realloc(*meses, (size_t) nova_cap * sizeof(Resumo_Mensal));
-        if (!temp) return -1;
-        *meses = temp;
-        *cap = nova_cap;
-    }
-
-    int idx = (*qtd)++;
-    strncpy((*meses)[idx].mes, mes_str, 7);
-    (*meses)[idx].mes[7] = '\0';
-    (*meses)[idx].receita_centavos = 0;
-    (*meses)[idx].despesa_centavos = 0;
-    (*meses)[idx].aportado_centavos = 0;
-    return idx;
-}
-
-void Relatorio_Exibir_Resumo_Geral_Mensal(const Conta *raiz_ativo, const Colecao_Lancamentos *colecao,
-                                          long long meta_centavos, double meta_percentual) {
-    if (!raiz_ativo || !colecao) return;
-
-    if (meta_centavos > 0) {
-        long long total_ativos = Conta_Calcular_Saldo_Centavos(raiz_ativo);
-        double pct_meta = (total_ativos > 0)
-                              ? (((double) total_ativos * 100.0) / (double) meta_centavos)
-                              : 0.0;
-        const char *cor_meta = (total_ativos >= meta_centavos) ? COR_VERDE : COR_AMARELO;
-
-        printf("Meta de Ativos         | ");
-        imprimir_barra(pct_meta, 20, cor_meta);
-        printf(" %5.1f%% | R$ %.2f / R$ %.2f\n",
-               pct_meta, (double) total_ativos / 100.0, (double) meta_centavos / 100.0);
-        if (total_ativos >= meta_centavos) {
-            printf("                         %s[META ATINGIDA! Excedente: +R$ %.2f]%s\n\n",
-                   COR_VERDE, (double) (total_ativos - meta_centavos) / 100.0, COR_RESET);
-        } else {
-            printf("                         %sFaltam R$ %.2f  [EM ANDAMENTO]%s\n\n",
-                   COR_AMARELO, (double) (meta_centavos - total_ativos) / 100.0, COR_RESET);
-        }
-    }
-
-    Resumo_Mensal *meses = NULL;
-    int qtd_meses = 0;
-    int cap_meses = 0;
+static int processar_lancamentos(Relatorio_Investimentos *rel, const Colecao_Lancamentos *colecao) {
+    const char *cod_filtro = rel->conta_filtro ? Conta_Obter_Codigo(rel->conta_filtro) : NULL;
     int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
 
     for (int i = 0; i < total; i++) {
         const Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
         if (!l) continue;
+
+        if (rel->conta_filtro != NULL) {
+            for (int k = 0; k < rel->qtd_carteira; k++) {
+                const char *cod_folha = Conta_Obter_Codigo(rel->carteira[k].conta);
+                Fluxo_Classificado fl = classificar_fluxo_lancamento(l, cod_folha);
+                rel->carteira[k].saldo_inicial_centavos += fl.saldo_inicial_centavos;
+                rel->carteira[k].aportado_centavos += fl.aportado_centavos;
+                rel->carteira[k].rendimento_centavos += fl.rendimento_centavos;
+            }
+        }
+
         const char *data = Lancamento_Obter_Data_Hora(l);
         if (!data || strlen(data) < 7) continue;
 
@@ -338,12 +298,8 @@ void Relatorio_Exibir_Resumo_Geral_Mensal(const Conta *raiz_ativo, const Colecao
         strncpy(mes_str, data, 7);
         mes_str[7] = '\0';
 
-        int idx = buscar_ou_criar_mes(&meses, &qtd_meses, &cap_meses, mes_str);
-        if (idx < 0) {
-            free(meses);
-            printf("[ERRO] Falha de memoria ao agrupar meses.\n");
-            return;
-        }
+        int idx_mes = buscar_ou_criar_mes(rel, mes_str);
+        if (idx_mes < 0) return 0;
 
         int qtd_p = Lancamento_Obter_Quantidade_Partidas(l);
         for (int j = 0; j < qtd_p; j++) {
@@ -351,145 +307,203 @@ void Relatorio_Exibir_Resumo_Geral_Mensal(const Conta *raiz_ativo, const Colecao
             if (!p) continue;
             const char *cod = Partida_Obter_Codigo_Conta(p);
             if (!cod) continue;
+
             long long val = (long long) Partida_Obter_Valor_Centavos(p);
             Tipo_Partida tp = Partida_Obter_Tipo(p);
 
             if (cod[0] == '3') {
-                meses[idx].receita_centavos += (tp == CREDITO) ? val : -val;
+                rel->meses[idx_mes].receita_centavos += (tp == CREDITO) ? val : -val;
             } else if (cod[0] == '4') {
-                meses[idx].despesa_centavos += (tp == DEBITO) ? val : -val;
+                rel->meses[idx_mes].despesa_centavos += (tp == DEBITO) ? val : -val;
             }
+        }
+
+        if (cod_filtro != NULL) {
+            Fluxo_Classificado fl_sub = classificar_fluxo_lancamento(l, cod_filtro);
+            rel->meses[idx_mes].aportado_centavos += fl_sub.aportado_centavos;
         }
     }
 
-    printf("%s--- 2. RESUMO MENSAL GERAL x META DE POUPANCA (%.1f%% DA RECEITA) ---%s\n",
-           COR_CIANO, meta_percentual, COR_RESET);
+    for (int k = 0; k < rel->qtd_carteira; k++) {
+        Item_Carteira *it = &rel->carteira[k];
+        long long capital = it->saldo_inicial_centavos + it->aportado_centavos;
+        it->rentabilidade_pct = (capital > 0)
+                                    ? (((double) it->rendimento_centavos * 100.0) / (double) capital)
+                                    : 0.0;
 
-    if (qtd_meses == 0) {
-        printf("Nenhum lancamento registrado para analise mensal.\n\n");
-        free(meses);
-        return;
+        rel->total_carteira_saldo_inicial += it->saldo_inicial_centavos;
+        rel->total_carteira_aportado += it->aportado_centavos;
+        rel->total_carteira_valor_atual += it->valor_atual_centavos;
+        rel->total_carteira_rendimento += it->rendimento_centavos;
     }
 
-    printf("%-7s | %11s | %11s | %12s | %-18s | %s\n",
-           "Mes", "Receita", "Despesa", "Poupado", "Progresso", "Status (Taxa/Meta)");
-    printf("--------+-------------+-------------+--------------+--------------------+-------------------\n");
+    long long capital_total = rel->total_carteira_saldo_inicial + rel->total_carteira_aportado;
+    rel->total_carteira_rentabilidade = (capital_total > 0)
+                                            ? (((double) rel->total_carteira_rendimento * 100.0) /
+                                               (double) capital_total)
+                                            : 0.0;
 
-    for (int i = 0; i < qtd_meses; i++) {
-        long long rec = meses[i].receita_centavos;
-        long long desp = meses[i].despesa_centavos;
-        long long poup = rec - desp;
-        long long meta_mes = (rec > 0) ? arredondar_centavos((double) rec * (meta_percentual / 100.0)) : 0;
-        double pct_meta = (meta_mes > 0 && poup > 0) ? (((double) poup * 100.0) / (double) meta_mes) : 0.0;
-        double pct_rec = (rec > 0) ? (((double) poup * 100.0) / (double) rec) : 0.0;
-
-        int atingiu = (meta_mes > 0 && poup >= meta_mes);
-        const char *cor = atingiu ? COR_VERDE : ((poup > 0) ? COR_AMARELO : COR_VERMELHO);
-
-        printf("%-7s | R$ %8.2f | R$ %8.2f | %sR$ %+9.2f%s | ",
-               meses[i].mes,
-               (double) rec / 100.0,
-               (double) desp / 100.0,
-               (poup >= 0) ? COR_VERDE : COR_VERMELHO,
-               (double) poup / 100.0,
-               COR_RESET);
-        imprimir_barra(pct_meta, 16, cor);
-        printf(" | %s%s %4.1f%% / %4.1f%%%s\n",
-               cor, atingiu ? "[OK]" : "[! ]", pct_rec, meta_percentual, COR_RESET);
-    }
-
-    printf("\n");
-    free(meses);
+    return 1;
 }
 
-void Relatorio_Exibir_Aportes_Mensais(const char *codigo_invest, const Colecao_Lancamentos *colecao,
-                                      double meta_percentual) {
-    if (!codigo_invest || !colecao) return;
+Relatorio_Investimentos *Relatorio_Investimentos_Gerar(const Conta *raiz_ativo,
+                                                       const Conta *raiz_passivo,
+                                                       const Conta *conta_filtro,
+                                                       const Colecao_Lancamentos *colecao) {
+    if (!raiz_ativo || !colecao) return NULL;
 
-    Resumo_Mensal *meses = NULL;
-    int qtd_meses = 0;
-    int cap_meses = 0;
-    int total = Colecao_Lancamentos_Obter_Quantidade(colecao);
+    Relatorio_Investimentos *rel = (Relatorio_Investimentos *) calloc(1, sizeof(struct Relatorio_Investimentos));
+    if (!rel) return NULL;
 
-    for (int i = 0; i < total; i++) {
-        const Lancamento *l = Colecao_Lancamentos_Obter_Indice(colecao, i);
-        if (!l) continue;
-        const char *data = Lancamento_Obter_Data_Hora(l);
-        if (!data || strlen(data) < 7) continue;
+    rel->conta_filtro = conta_filtro;
 
-        char mes_str[8];
-        strncpy(mes_str, data, 7);
-        mes_str[7] = '\0';
-
-        int idx = buscar_ou_criar_mes(&meses, &qtd_meses, &cap_meses, mes_str);
-        if (idx < 0) {
-            free(meses);
-            printf("[ERRO] Falha de memoria ao agrupar meses.\n");
-            return;
-        }
-
-        int qtd_p = Lancamento_Obter_Quantidade_Partidas(l);
-        int tem_pl_ou_resultado = 0;
-        long long delta_invest = 0;
-
-        for (int j = 0; j < qtd_p; j++) {
-            const Partida *p = Lancamento_Obter_Partida_Indice(l, j);
-            if (!p) continue;
-            const char *cod = Partida_Obter_Codigo_Conta(p);
-            if (!cod) continue;
-            long long val = (long long) Partida_Obter_Valor_Centavos(p);
-            Tipo_Partida tp = Partida_Obter_Tipo(p);
-
-            if (cod[0] == '3') {
-                meses[idx].receita_centavos += (tp == CREDITO) ? val : -val;
-                tem_pl_ou_resultado = 1;
-            } else if (cod[0] == '4' || cod[0] == '5') {
-                tem_pl_ou_resultado = 1;
-            }
-
-            if (codigo_pertence_subarvore(cod, codigo_invest)) {
-                delta_invest += (tp == DEBITO) ? val : -val;
-            }
-        }
-
-        if (!tem_pl_ou_resultado) {
-            meses[idx].aportado_centavos += delta_invest;
-        }
+    if (!preencher_distribuicao_ativos(rel, raiz_ativo, raiz_passivo)) {
+        Relatorio_Investimentos_Destruir(rel);
+        return NULL;
     }
 
-    printf("%s--- 3. APORTE MENSAL EM '%s' x META (%.1f%% DA RECEITA) ---%s\n",
-           COR_CIANO, codigo_invest, meta_percentual, COR_RESET);
-
-    if (qtd_meses == 0) {
-        printf("Nenhum lancamento registrado para analise mensal.\n\n");
-        free(meses);
-        return;
+    if (conta_filtro != NULL && !inicializar_carteira(rel, conta_filtro)) {
+        Relatorio_Investimentos_Destruir(rel);
+        return NULL;
     }
 
-    printf("%-7s | %11s | %11s | %11s | %-18s | %s\n",
-           "Mes", "Receita", "Aportado", "Meta", "Progresso", "Status (Taxa/Meta)");
-    printf("--------+-------------+-------------+-------------+--------------------+-------------------\n");
-
-    for (int i = 0; i < qtd_meses; i++) {
-        long long rec = meses[i].receita_centavos;
-        long long ap = meses[i].aportado_centavos;
-        long long meta_mes = (rec > 0) ? arredondar_centavos((double) rec * (meta_percentual / 100.0)) : 0;
-        double pct_meta = (meta_mes > 0 && ap > 0) ? (((double) ap * 100.0) / (double) meta_mes) : 0.0;
-        double pct_rec = (rec > 0) ? (((double) ap * 100.0) / (double) rec) : 0.0;
-
-        int atingiu = (meta_mes > 0 && ap >= meta_mes);
-        const char *cor = atingiu ? COR_VERDE : ((ap > 0) ? COR_AMARELO : COR_VERMELHO);
-
-        printf("%-7s | R$ %8.2f | R$ %8.2f | R$ %8.2f | ",
-               meses[i].mes,
-               (double) rec / 100.0,
-               (double) ap / 100.0,
-               (double) meta_mes / 100.0);
-        imprimir_barra(pct_meta, 16, cor);
-        printf(" | %s%s %4.1f%% / %4.1f%%%s\n",
-               cor, atingiu ? "[OK]" : "[! ]", pct_rec, meta_percentual, COR_RESET);
+    if (!processar_lancamentos(rel, colecao)) {
+        Relatorio_Investimentos_Destruir(rel);
+        return NULL;
     }
 
-    printf("\n");
-    free(meses);
+    return rel;
+}
+
+void Relatorio_Investimentos_Destruir(Relatorio_Investimentos *rel) {
+    if (!rel) return;
+    free(rel->ativos);
+    free(rel->carteira);
+    free(rel->meses);
+    free(rel);
+}
+
+int Relatorio_Investimentos_Obter_Quantidade_Ativos(const Relatorio_Investimentos *rel) {
+    return rel ? rel->qtd_ativos : 0;
+}
+
+const Conta *Relatorio_Investimentos_Obter_Ativo_Conta(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_ativos) return NULL;
+    return rel->ativos[indice].conta;
+}
+
+long long Relatorio_Investimentos_Obter_Ativo_Saldo(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_ativos) return 0;
+    return rel->ativos[indice].saldo_centavos;
+}
+
+double Relatorio_Investimentos_Obter_Ativo_Percentual(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_ativos) return 0.0;
+    return rel->ativos[indice].percentual;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Ativos(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_ativos_centavos : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Passivos(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_passivos_centavos : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Patrimonio_Liquido(const Relatorio_Investimentos *rel) {
+    return rel ? rel->patrimonio_liq_centavos : 0;
+}
+
+const Conta *Relatorio_Investimentos_Obter_Conta_Filtro(const Relatorio_Investimentos *rel) {
+    return rel ? rel->conta_filtro : NULL;
+}
+
+int Relatorio_Investimentos_Obter_Quantidade_Carteira(const Relatorio_Investimentos *rel) {
+    return rel ? rel->qtd_carteira : 0;
+}
+
+const Conta *Relatorio_Investimentos_Obter_Carteira_Conta(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_carteira) return NULL;
+    return rel->carteira[indice].conta;
+}
+
+long long Relatorio_Investimentos_Obter_Carteira_Capital_Investido(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_carteira) return 0;
+    return rel->carteira[indice].saldo_inicial_centavos + rel->carteira[indice].aportado_centavos;
+}
+
+long long Relatorio_Investimentos_Obter_Carteira_Valor_Atual(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_carteira) return 0;
+    return rel->carteira[indice].valor_atual_centavos;
+}
+
+long long Relatorio_Investimentos_Obter_Carteira_Rendimento(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_carteira) return 0;
+    return rel->carteira[indice].rendimento_centavos;
+}
+
+double Relatorio_Investimentos_Obter_Carteira_Rentabilidade(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_carteira) return 0.0;
+    return rel->carteira[indice].rentabilidade_pct;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Carteira_Saldo_Inicial(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_carteira_saldo_inicial : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Carteira_Aportado(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_carteira_aportado : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Carteira_Capital_Investido(const Relatorio_Investimentos *rel) {
+    return rel ? (rel->total_carteira_saldo_inicial + rel->total_carteira_aportado) : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Carteira_Valor_Atual(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_carteira_valor_atual : 0;
+}
+
+long long Relatorio_Investimentos_Obter_Total_Carteira_Rendimento(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_carteira_rendimento : 0;
+}
+
+double Relatorio_Investimentos_Obter_Total_Carteira_Rentabilidade(const Relatorio_Investimentos *rel) {
+    return rel ? rel->total_carteira_rentabilidade : 0.0;
+}
+
+int Relatorio_Investimentos_Obter_Quantidade_Meses(const Relatorio_Investimentos *rel) {
+    return rel ? rel->qtd_meses : 0;
+}
+
+const char *Relatorio_Investimentos_Obter_Mes_Rotulo(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses) return NULL;
+    return rel->meses[indice].mes;
+}
+
+long long Relatorio_Investimentos_Obter_Mes_Receita(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses) return 0;
+    return rel->meses[indice].receita_centavos;
+}
+
+long long Relatorio_Investimentos_Obter_Mes_Despesa(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses) return 0;
+    return rel->meses[indice].despesa_centavos;
+}
+
+long long Relatorio_Investimentos_Obter_Mes_Poupado(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses) return 0;
+    return rel->meses[indice].receita_centavos - rel->meses[indice].despesa_centavos;
+}
+
+long long Relatorio_Investimentos_Obter_Mes_Aportado(const Relatorio_Investimentos *rel, int indice) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses) return 0;
+    return rel->meses[indice].aportado_centavos;
+}
+
+long long Relatorio_Investimentos_Calcular_Meta_Mes(const Relatorio_Investimentos *rel, int indice,
+                                                    double meta_percentual) {
+    if (!rel || indice < 0 || indice >= rel->qtd_meses || meta_percentual <= 0.0) return 0;
+    long long rec = rel->meses[indice].receita_centavos;
+    if (rec <= 0) return 0;
+    return arredondar_centavos((double) rec * (meta_percentual / 100.0));
 }

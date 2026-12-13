@@ -108,7 +108,11 @@ void Menu_Marcar_Atributos(Colecao_Lancamentos *colecao, Fila_Agendamentos *agen
         imprimir_opcoes_atributos(Lancamento_Obter_Atributos(l));
         printf("\n[0] Voltar\nAlternar qual atributo? ");
 
-        if (scanf("%d", &opt) != 1) {
+        int lido = scanf("%d", &opt);
+        if (lido == EOF) {
+            return;
+        }
+        if (lido != 1) {
             Limpar_Buffer();
             opt = -1;
             continue;
@@ -142,7 +146,11 @@ void Menu_Filtrar_Por_Atributos(const Colecao_Lancamentos *colecao, const Fila_A
         imprimir_opcoes_filtro(mascara_sim, mascara_nao);
         printf("\n[0] Aplicar filtro\nAlternar qual atributo? ");
 
-        if (scanf("%d", &opt) != 1) {
+        int lido = scanf("%d", &opt);
+        if (lido == EOF) {
+            return;
+        }
+        if (lido != 1) {
             Limpar_Buffer();
             opt = -1;
             continue;
@@ -303,14 +311,15 @@ int Ler_Valor_Centavos(unsigned long long *centavos_out) {
     if (ponto) {
         if (ponto == buffer || *(ponto + 1) == '\0') return 0;
         *ponto = '\0';
-        reais = atoll(buffer);
         char *cent_str = ponto + 1;
         if (strlen(cent_str) > 2) return 0;
         if (strlen(cent_str) == 1) centavos = (cent_str[0] - '0') * 10;
         else if (strlen(cent_str) == 2) centavos = (cent_str[0] - '0') * 10 + (cent_str[1] - '0');
-    } else {
-        reais = atoll(buffer);
     }
+    const char *int_str = buffer;
+    while (*int_str == '0' && *(int_str + 1) != '\0') int_str++;
+    if (strlen(int_str) > 12) return 0;
+    reais = atoll(int_str);
     if (reais < 0 || centavos < 0 || centavos > 99) return 0;
     *centavos_out = (unsigned long long) (reais * 100 + centavos);
     return 1;
@@ -338,7 +347,11 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias, Tabela_Cont
             printf("[%d] %s\n", i + 1, Conta_Obter_Nome(categorias[i]));
         }
         printf("\n[0] Voltar ao menu principal\nOpcao: ");
-        if (scanf("%d", &opcao) != 1) {
+        int lido_op = scanf("%d", &opcao);
+        if (lido_op == EOF) {
+            return;
+        }
+        if (lido_op != 1) {
             Limpar_Buffer();
             continue;
         }
@@ -352,6 +365,7 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias, Tabela_Cont
             printf("\n--- Criar subconta em '%s' ---\n", Conta_Obter_Nome(raiz));
             printf("Codigo completo (ex: %s.1): ", Conta_Obter_Codigo(raiz));
             if (scanf(" %63s", cod_sub) != 1) {
+                if (feof(stdin)) return;
                 Limpar_Buffer();
                 continue;
             }
@@ -367,6 +381,7 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias, Tabela_Cont
 
             printf("Nome da subconta: ");
             if (scanf(" %99[^\n]", nome) != 1) {
+                if (feof(stdin)) return;
                 Limpar_Buffer();
                 continue;
             }
@@ -374,7 +389,11 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias, Tabela_Cont
 
             int t;
             printf("Tipo [1: Agrupadora | 2: Recebe Valores]: ");
-            if (scanf("%d", &t) != 1 || (t != 1 && t != 2)) {
+            int lido_t = scanf("%d", &t);
+            if (lido_t == EOF) {
+                return;
+            }
+            if (lido_t != 1 || (t != 1 && t != 2)) {
                 Limpar_Buffer();
                 printf("\n[ERRO] Tipo invalido!\n");
                 Esperar(1.5);
@@ -416,11 +435,15 @@ void Menu_Criar_Conta(Conta **categorias, int quantidade_categorias, Tabela_Cont
             }
 
             Conta *nova = Conta_Criar(cod_sub, nome, (t == 2) ? COM_VALOR : SEM_VALOR);
-            if (nova && Conta_Adicionar_Filha(pai, nova) && Tabela_Contas_Inserir(tabela, nova)) {
-                printf("\n[SUCESSO] Conta cadastrada!\n");
-            } else {
+            if (!nova) {
+                printf("\n[ERRO] Falha ao criar conta.\n");
+            } else if (!Conta_Adicionar_Filha(pai, nova)) {
                 printf("\n[ERRO] Falha ao criar conta.\n");
                 Conta_Destruir(nova);
+            } else if (!Tabela_Contas_Inserir(tabela, nova)) {
+                printf("\n[ERRO] Falha ao indexar conta.\n");
+            } else {
+                printf("\n[SUCESSO] Conta cadastrada!\n");
             }
             Esperar(1.5);
         }
@@ -456,6 +479,7 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
 
     if (op_data == 2) {
         while (!Ler_Data(data_hora, sizeof(data_hora))) {
+            if (feof(stdin)) return;
             printf("[ERRO] Data invalida!\n");
         }
     } else {
@@ -477,6 +501,10 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
 
         printf("\nCodigo da Conta (ou [0] para cancelar e voltar): ");
         if (scanf(" %63s", cod) != 1) {
+            if (feof(stdin)) {
+                Lancamento_Destruir(l);
+                return;
+            }
             Limpar_Buffer();
             continue;
         }
@@ -498,7 +526,12 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
 
         int tp;
         printf("Tipo [1: Debito | 2: Credito]: ");
-        if (scanf("%d", &tp) != 1 || (tp != 1 && tp != 2)) {
+        int lido_tp = scanf("%d", &tp);
+        if (lido_tp == EOF) {
+            Lancamento_Destruir(l);
+            return;
+        }
+        if (lido_tp != 1 || (tp != 1 && tp != 2)) {
             Limpar_Buffer();
             printf("[ERRO] Tipo de partida invalido!\n");
             continue;
@@ -507,6 +540,10 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
 
         unsigned long long valor = 0;
         if (!Ler_Valor_Centavos(&valor) || valor == 0) {
+            if (feof(stdin)) {
+                Lancamento_Destruir(l);
+                return;
+            }
             printf("[ERRO] Valor invalido! Tente novamente.\n");
             continue;
         }
@@ -564,7 +601,10 @@ void Menu_Registrar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos 
     }
     printf("\nPressione [0] e Enter para voltar: ");
     int v = 0;
-    scanf("%d", &v);
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -648,6 +688,10 @@ void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *co
         char cod[64];
         printf("\nCodigo da Conta (ou [0] para cancelar): ");
         if (scanf(" %63s", cod) != 1) {
+            if (feof(stdin)) {
+                Lancamento_Destruir(novo);
+                return;
+            }
             Limpar_Buffer();
             continue;
         }
@@ -669,7 +713,12 @@ void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *co
 
         int tp;
         printf("Tipo [1: Debito | 2: Credito]: ");
-        if (scanf("%d", &tp) != 1 || (tp != 1 && tp != 2)) {
+        int lido_tp = scanf("%d", &tp);
+        if (lido_tp == EOF) {
+            Lancamento_Destruir(novo);
+            return;
+        }
+        if (lido_tp != 1 || (tp != 1 && tp != 2)) {
             Limpar_Buffer();
             printf("[ERRO] Tipo de partida invalido!\n");
             continue;
@@ -678,6 +727,10 @@ void Menu_Editar_Lancamento(const Tabela_Contas *tabela, Colecao_Lancamentos *co
 
         unsigned long long valor = 0;
         if (!Ler_Valor_Centavos(&valor) || valor == 0) {
+            if (feof(stdin)) {
+                Lancamento_Destruir(novo);
+                return;
+            }
             printf("[ERRO] Valor invalido! Tente novamente.\n");
             continue;
         }
@@ -857,8 +910,11 @@ void Menu_Listar_Lancamentos(const Colecao_Lancamentos *colecao) {
         }
     }
     printf("Pressione [0] e Enter para voltar: ");
-    int v;
-    scanf("%d", &v);
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -874,8 +930,11 @@ void Menu_Exibir_Saldo(Conta **categorias, int quantidade_categorias) {
     printf("==========================================================\n");
     printf("SALDO TOTAL: R$ %.2f\n\n", saldo_total_centavos / 100.0);
     printf("Pressione [0] e Enter para voltar: ");
-    int v;
-    scanf("%d", &v);
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -1058,8 +1117,11 @@ void Menu_Listar_Agendamentos(const Fila_Agendamentos *agendamentos) {
         }
     }
     printf("Pressione [0] e Enter para voltar: ");
-    int v;
-    scanf("%d", &v);
+    int v = 0;
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -1178,6 +1240,10 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
         while (1) {
             printf("Codigo da conta de contrapartida unica (ou [0] para cancelar): ");
             if (scanf(" %63s", cod_contra_unica) != 1) {
+                if (feof(stdin)) {
+                    Importador_CSV_Destruir(imp);
+                    return;
+                }
                 Limpar_Buffer();
                 continue;
             }
@@ -1196,6 +1262,7 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
 
     int importados = 0;
     int pulados = qtd_erros;
+    int proximo_id = Obter_Proximo_Id(colecao, agendamentos);
 
     for (int i = 0; i < qtd_validos; i++) {
         const Registro_CSV *reg = Importador_CSV_Obter_Valido_Indice(imp, i);
@@ -1216,6 +1283,10 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
             while (1) {
                 printf("Conta de contrapartida (ou [0] para pular esta linha): ");
                 if (scanf(" %63s", cod_contra) != 1) {
+                    if (feof(stdin)) {
+                        Importador_CSV_Destruir(imp);
+                        return;
+                    }
                     Limpar_Buffer();
                     continue;
                 }
@@ -1236,7 +1307,7 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
             }
         }
 
-        int id = Obter_Proximo_Id(colecao, agendamentos);
+        int id = proximo_id;
         Lancamento *l = Lancamento_Criar(id, data_hora, desc);
         if (!l) {
             pulados++;
@@ -1248,9 +1319,23 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
 
         Partida *p1 = Partida_Criar(cod_banco, tipo_banco, centavos);
         Partida *p2 = Partida_Criar(cod_contra, tipo_contra, centavos);
+        int ok = (p1 != NULL && p2 != NULL);
 
-        if (!p1 || !p2 || !Lancamento_Adicionar_Partida(l, p1) || !Lancamento_Adicionar_Partida(l, p2) ||
-            !Lancamento_Validar_Regra_Ouro(l)) {
+        if (ok) {
+            if (Lancamento_Adicionar_Partida(l, p1)) {
+                p1 = NULL;
+            } else {
+                ok = 0;
+            }
+        }
+        if (ok) {
+            if (Lancamento_Adicionar_Partida(l, p2)) {
+                p2 = NULL;
+            } else {
+                ok = 0;
+            }
+        }
+        if (!ok || !Lancamento_Validar_Regra_Ouro(l)) {
             Partida_Destruir(p1);
             Partida_Destruir(p2);
             Lancamento_Destruir(l);
@@ -1282,6 +1367,7 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
             int pos = Colecao_Lancamentos_Buscar_Posicao_Por_Id(colecao, id);
             Historico_Operacoes_Registrar_Inclusao(historico, l, pos);
         }
+        proximo_id++;
         importados++;
     }
 
@@ -1291,7 +1377,10 @@ void Menu_Importar_Extrato(const Tabela_Contas *tabela, Colecao_Lancamentos *col
            importados, pulados);
     printf("\nPressione [0] e Enter para voltar: ");
     int v = 0;
-    scanf("%d", &v);
+    if (scanf("%d", &v) != 1) {
+        Limpar_Buffer();
+        return;
+    }
     Limpar_Buffer();
 }
 
@@ -1376,11 +1465,12 @@ void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao
     formatar_dinheiro(Balancete_Obter_Total_Saldos_Devedores(b), c3, sizeof(c3));
     formatar_dinheiro(Balancete_Obter_Total_Saldos_Credores(b), c4, sizeof(c4));
     printf("%-42s %14s %14s %14s %14s\n", "TOTAIS", c1, c2, c3, c4);
-    printf("\nContas agrupadoras mostram a soma das subcontas; os totais somam apenas as contas que recebem valores.\n\n");
+    printf(
+        "\nContas agrupadoras mostram a soma das subcontas; os totais somam apenas as contas que recebem valores.\n\n");
 
     if (Balancete_Fecha(b)) {
         printf("[OK] O balancete FECHA: total de debitos = total de creditos e\n"
-               "     total de saldos devedores = total de saldos credores.\n");
+            "     total de saldos devedores = total de saldos credores.\n");
     } else {
         printf("[ERRO] O balancete NAO fecha! Ha inconsistencia nos lancamentos.\n");
         if (Balancete_Obter_Partidas_Ignoradas(b) > 0) {
@@ -1397,6 +1487,247 @@ void Menu_Balancete(Conta **categorias, int quantidade_categorias, const Colecao
         return;
     }
     Limpar_Buffer();
+}
+
+#define COR_RESET "\033[0m"
+#define COR_VERDE "\033[32m"
+#define COR_VERMELHO "\033[31m"
+#define COR_AMARELO "\033[33m"
+#define COR_CIANO "\033[36m"
+#define COR_NEGRITO "\033[1m"
+
+static void formatar_centavos_sinal(long long centavos, int mostrar_mais, char *destino, size_t tamanho) {
+    long long abs_c = (centavos < 0) ? -centavos : centavos;
+    const char *sinal = (centavos < 0) ? "-" : (mostrar_mais ? "+" : "");
+    snprintf(destino, tamanho, "%s%lld.%02lld", sinal, abs_c / 100, abs_c % 100);
+}
+
+static void imprimir_barra_progresso(double percentual, int largura, const char *cor) {
+    double pct = percentual;
+    if (pct < 0.0) pct = 0.0;
+    if (pct > 100.0) pct = 100.0;
+
+    int cheios = (int) ((pct / 100.0) * (double) largura + 0.5);
+    if (cheios < 0) cheios = 0;
+    if (cheios > largura) cheios = largura;
+    if (cheios == largura && pct < 100.0 && largura > 0) cheios = largura - 1;
+
+    printf("[%s", cor);
+    for (int i = 0; i < cheios; i++) printf("#");
+    printf("%s", COR_RESET);
+    for (int i = cheios; i < largura; i++) printf("-");
+    printf("]");
+}
+
+static void exibir_meta_valor(const char *rotulo, long long atual_centavos, long long meta_centavos) {
+    if (meta_centavos <= 0) return;
+
+    double pct_meta = (atual_centavos > 0)
+                          ? (((double) atual_centavos * 100.0) / (double) meta_centavos)
+                          : 0.0;
+    const char *cor_meta = (atual_centavos >= meta_centavos) ? COR_VERDE : COR_AMARELO;
+    char s_atual[32], s_meta[32], s_dif[32];
+    formatar_centavos_sinal(atual_centavos, 0, s_atual, sizeof(s_atual));
+    formatar_centavos_sinal(meta_centavos, 0, s_meta, sizeof(s_meta));
+
+    printf("%-22s | ", rotulo);
+    imprimir_barra_progresso(pct_meta, 20, cor_meta);
+    printf(" %5.1f%% | R$ %s / R$ %s\n", pct_meta, s_atual, s_meta);
+
+    if (atual_centavos >= meta_centavos) {
+        formatar_centavos_sinal(atual_centavos - meta_centavos, 0, s_dif, sizeof(s_dif));
+        printf("                         %s[META ATINGIDA! Excedente: +R$ %s]%s\n\n",
+               COR_VERDE, s_dif, COR_RESET);
+    } else {
+        formatar_centavos_sinal(meta_centavos - atual_centavos, 0, s_dif, sizeof(s_dif));
+        printf("                         %sFaltam R$ %s  [EM ANDAMENTO]%s\n\n",
+               COR_AMARELO, s_dif, COR_RESET);
+    }
+}
+
+static void exibir_distribuicao_ativos(const Relatorio_Investimentos *rel) {
+    int qtd = Relatorio_Investimentos_Obter_Quantidade_Ativos(rel);
+    printf("%s--- 1. ONDE ESTA MEU DINHEIRO (ATIVOS 1.*) ---%s\n", COR_CIANO, COR_RESET);
+    if (qtd == 0) {
+        printf("Nenhuma subconta de Ativo cadastrada.\n\n");
+        return;
+    }
+
+    char s_val[32];
+    for (int i = 0; i < qtd; i++) {
+        const Conta *ct = Relatorio_Investimentos_Obter_Ativo_Conta(rel, i);
+        long long saldo = Relatorio_Investimentos_Obter_Ativo_Saldo(rel, i);
+        double pct = Relatorio_Investimentos_Obter_Ativo_Percentual(rel, i);
+        const char *cor = (saldo < 0) ? COR_VERMELHO : COR_CIANO;
+
+        formatar_centavos_sinal(saldo, 0, s_val, sizeof(s_val));
+        printf("%-6s %-18.18s ", Conta_Obter_Codigo(ct), Conta_Obter_Nome(ct));
+        imprimir_barra_progresso(pct, 20, cor);
+        printf(" %5.1f%%   R$ %10s\n", pct, s_val);
+    }
+
+    long long total_ativos = Relatorio_Investimentos_Obter_Total_Ativos(rel);
+    long long total_passivos = Relatorio_Investimentos_Obter_Total_Passivos(rel);
+    long long patrimonio_liq = Relatorio_Investimentos_Obter_Patrimonio_Liquido(rel);
+    char s_at[32], s_pa[32], s_pl[32];
+    formatar_centavos_sinal(total_ativos, 0, s_at, sizeof(s_at));
+    formatar_centavos_sinal(total_passivos, 0, s_pa, sizeof(s_pa));
+    formatar_centavos_sinal(patrimonio_liq, 0, s_pl, sizeof(s_pl));
+
+    printf("-----------------------------------------------------------------------------\n");
+    printf("ATIVOS: R$ %s  |  PASSIVOS: R$ %s  |  %sPATRIMONIO LIQ: R$ %s%s\n\n",
+           s_at, s_pa, (patrimonio_liq >= 0) ? COR_VERDE : COR_VERMELHO, s_pl, COR_RESET);
+}
+
+static void exibir_carteira_investimentos(const Relatorio_Investimentos *rel, long long meta_centavos) {
+    const Conta *filtro = Relatorio_Investimentos_Obter_Conta_Filtro(rel);
+    if (!filtro) return;
+
+    int qtd = Relatorio_Investimentos_Obter_Quantidade_Carteira(rel);
+    printf("%s--- 2. CARTEIRA DE INVESTIMENTOS (%s - %s) ---%s\n",
+           COR_CIANO, Conta_Obter_Codigo(filtro), Conta_Obter_Nome(filtro), COR_RESET);
+
+    if (qtd == 0) {
+        printf("Nenhuma subconta que recebe valores dentro de '%s'.\n\n", Conta_Obter_Codigo(filtro));
+        return;
+    }
+
+    printf("%-22s | %11s | %11s | %12s | %7s\n",
+           "Conta", "Capital", "Valor Atual", "Lucro/Perda", "Rentab.");
+    printf("-----------------------+-------------+-------------+--------------+--------\n");
+
+    char s_cap[32], s_atu[32], s_rend[32];
+    for (int i = 0; i < qtd; i++) {
+        const Conta *ct = Relatorio_Investimentos_Obter_Carteira_Conta(rel, i);
+        long long capital = Relatorio_Investimentos_Obter_Carteira_Capital_Investido(rel, i);
+        long long atual = Relatorio_Investimentos_Obter_Carteira_Valor_Atual(rel, i);
+        long long rend = Relatorio_Investimentos_Obter_Carteira_Rendimento(rel, i);
+        double rentab = Relatorio_Investimentos_Obter_Carteira_Rentabilidade(rel, i);
+        const char *cor = (rend > 0) ? COR_VERDE : ((rend < 0) ? COR_VERMELHO : COR_RESET);
+
+        char rotulo[32];
+        snprintf(rotulo, sizeof(rotulo), "%s %s", Conta_Obter_Codigo(ct), Conta_Obter_Nome(ct));
+        formatar_centavos_sinal(capital, 0, s_cap, sizeof(s_cap));
+        formatar_centavos_sinal(atual, 0, s_atu, sizeof(s_atu));
+        formatar_centavos_sinal(rend, 1, s_rend, sizeof(s_rend));
+
+        printf("%-22.22s | R$ %8s | R$ %8s | %sR$ %9s%s | %s%+6.1f%%%s\n",
+               rotulo, s_cap, s_atu, cor, s_rend, COR_RESET, cor, rentab, COR_RESET);
+    }
+
+    long long tot_ini = Relatorio_Investimentos_Obter_Total_Carteira_Saldo_Inicial(rel);
+    long long tot_ap = Relatorio_Investimentos_Obter_Total_Carteira_Aportado(rel);
+    long long tot_cap = Relatorio_Investimentos_Obter_Total_Carteira_Capital_Investido(rel);
+    long long tot_atu = Relatorio_Investimentos_Obter_Total_Carteira_Valor_Atual(rel);
+    long long tot_rend = Relatorio_Investimentos_Obter_Total_Carteira_Rendimento(rel);
+    double rentab_total = Relatorio_Investimentos_Obter_Total_Carteira_Rentabilidade(rel);
+    const char *cor_tot = (tot_rend > 0) ? COR_VERDE : ((tot_rend < 0) ? COR_VERMELHO : COR_RESET);
+
+    formatar_centavos_sinal(tot_cap, 0, s_cap, sizeof(s_cap));
+    formatar_centavos_sinal(tot_atu, 0, s_atu, sizeof(s_atu));
+    formatar_centavos_sinal(tot_rend, 1, s_rend, sizeof(s_rend));
+
+    printf("-----------------------+-------------+-------------+--------------+--------\n");
+    printf("%s%-22s%s | R$ %8s | R$ %8s | %sR$ %9s%s | %s%+6.1f%%%s\n",
+           COR_NEGRITO, "TOTAL CARTEIRA", COR_RESET,
+           s_cap, s_atu, cor_tot, s_rend, COR_RESET, cor_tot, rentab_total, COR_RESET);
+
+    if (tot_ini != 0) {
+        char s_ini[32], s_ap[32];
+        formatar_centavos_sinal(tot_ini, 0, s_ini, sizeof(s_ini));
+        formatar_centavos_sinal(tot_ap, 0, s_ap, sizeof(s_ap));
+        printf("* Capital = Saldo inicial (PL 5.*): R$ %s + Novos aportes: R$ %s\n", s_ini, s_ap);
+    }
+    printf("\n");
+
+    exibir_meta_valor("Meta da Carteira", tot_atu, meta_centavos);
+}
+
+static void exibir_resumo_geral_mensal(const Relatorio_Investimentos *rel,
+                                       long long meta_centavos, double meta_percentual) {
+    exibir_meta_valor("Meta de Ativos", Relatorio_Investimentos_Obter_Total_Ativos(rel), meta_centavos);
+
+    int qtd_meses = Relatorio_Investimentos_Obter_Quantidade_Meses(rel);
+    printf("%s--- 2. RESUMO MENSAL GERAL x META DE POUPANCA (%.1f%% DA RECEITA) ---%s\n",
+           COR_CIANO, meta_percentual, COR_RESET);
+
+    if (qtd_meses == 0) {
+        printf("Nenhum lancamento registrado para analise mensal.\n\n");
+        return;
+    }
+
+    printf("%-7s | %11s | %11s | %12s | %-18s | %s\n",
+           "Mes", "Receita", "Despesa", "Poupado", "Progresso", "Status (Taxa/Meta)");
+    printf("--------+-------------+-------------+--------------+--------------------+-------------------\n");
+
+    char s_rec[32], s_desp[32], s_poup[32];
+    for (int i = 0; i < qtd_meses; i++) {
+        long long rec = Relatorio_Investimentos_Obter_Mes_Receita(rel, i);
+        long long desp = Relatorio_Investimentos_Obter_Mes_Despesa(rel, i);
+        long long poup = Relatorio_Investimentos_Obter_Mes_Poupado(rel, i);
+        long long meta_mes = Relatorio_Investimentos_Calcular_Meta_Mes(rel, i, meta_percentual);
+        double pct_meta = (meta_mes > 0 && poup > 0) ? (((double) poup * 100.0) / (double) meta_mes) : 0.0;
+        double pct_rec = (rec > 0) ? (((double) poup * 100.0) / (double) rec) : 0.0;
+
+        int atingiu = (meta_mes > 0 && poup >= meta_mes);
+        const char *cor = atingiu ? COR_VERDE : ((poup > 0) ? COR_AMARELO : COR_VERMELHO);
+
+        formatar_centavos_sinal(rec, 0, s_rec, sizeof(s_rec));
+        formatar_centavos_sinal(desp, 0, s_desp, sizeof(s_desp));
+        formatar_centavos_sinal(poup, 1, s_poup, sizeof(s_poup));
+
+        printf("%-7s | R$ %8s | R$ %8s | %sR$ %9s%s | ",
+               Relatorio_Investimentos_Obter_Mes_Rotulo(rel, i),
+               s_rec, s_desp,
+               (poup >= 0) ? COR_VERDE : COR_VERMELHO,
+               s_poup, COR_RESET);
+        imprimir_barra_progresso(pct_meta, 16, cor);
+        printf(" | %s%s %4.1f%% / %4.1f%%%s\n",
+               cor, atingiu ? "[OK]" : "[! ]", pct_rec, meta_percentual, COR_RESET);
+    }
+    printf("\n");
+}
+
+static void exibir_aportes_mensais(const Relatorio_Investimentos *rel, double meta_percentual) {
+    const Conta *filtro = Relatorio_Investimentos_Obter_Conta_Filtro(rel);
+    if (!filtro) return;
+
+    int qtd_meses = Relatorio_Investimentos_Obter_Quantidade_Meses(rel);
+    printf("%s--- 3. APORTE MENSAL EM '%s' x META (%.1f%% DA RECEITA) ---%s\n",
+           COR_CIANO, Conta_Obter_Codigo(filtro), meta_percentual, COR_RESET);
+
+    if (qtd_meses == 0) {
+        printf("Nenhum lancamento registrado para analise mensal.\n\n");
+        return;
+    }
+
+    printf("%-7s | %11s | %11s | %11s | %-18s | %s\n",
+           "Mes", "Receita", "Aportado", "Meta", "Progresso", "Status (Taxa/Meta)");
+    printf("--------+-------------+-------------+-------------+--------------------+-------------------\n");
+
+    char s_rec[32], s_ap[32], s_meta[32];
+    for (int i = 0; i < qtd_meses; i++) {
+        long long rec = Relatorio_Investimentos_Obter_Mes_Receita(rel, i);
+        long long ap = Relatorio_Investimentos_Obter_Mes_Aportado(rel, i);
+        long long meta_mes = Relatorio_Investimentos_Calcular_Meta_Mes(rel, i, meta_percentual);
+        double pct_meta = (meta_mes > 0 && ap > 0) ? (((double) ap * 100.0) / (double) meta_mes) : 0.0;
+        double pct_rec = (rec > 0) ? (((double) ap * 100.0) / (double) rec) : 0.0;
+
+        int atingiu = (meta_mes > 0 && ap >= meta_mes);
+        const char *cor = atingiu ? COR_VERDE : ((ap > 0) ? COR_AMARELO : COR_VERMELHO);
+
+        formatar_centavos_sinal(rec, 0, s_rec, sizeof(s_rec));
+        formatar_centavos_sinal(ap, 0, s_ap, sizeof(s_ap));
+        formatar_centavos_sinal(meta_mes, 0, s_meta, sizeof(s_meta));
+
+        printf("%-7s | R$ %8s | R$ %8s | R$ %8s | ",
+               Relatorio_Investimentos_Obter_Mes_Rotulo(rel, i),
+               s_rec, s_ap, s_meta);
+        imprimir_barra_progresso(pct_meta, 16, cor);
+        printf(" | %s%s %4.1f%% / %4.1f%%%s\n",
+               cor, atingiu ? "[OK]" : "[! ]", pct_rec, meta_percentual, COR_RESET);
+    }
+    printf("\n");
 }
 
 static int ler_percentual_usuario(double *pct_out) {
@@ -1427,6 +1758,20 @@ void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabel
     int opt = -1;
 
     while (opt != 0) {
+        Conta *conta_invest = NULL;
+        if (cod_filtro[0] != '\0') {
+            conta_invest = Tabela_Contas_Buscar(tabela, cod_filtro);
+            if (!conta_invest) cod_filtro[0] = '\0';
+        }
+
+        Relatorio_Investimentos *rel =
+                Relatorio_Investimentos_Gerar(categorias[0], categorias[1], conta_invest, colecao);
+        if (!rel) {
+            printf("[ERRO] Falha de memoria ao gerar relatorio.\n");
+            Esperar(1.5);
+            return;
+        }
+
         Limpar_Tela();
         printf("=============================================================================\n");
         if (cod_filtro[0] == '\0') {
@@ -1436,26 +1781,27 @@ void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabel
         }
         printf("=============================================================================\n\n");
 
-        Relatorio_Exibir_Distribuicao_Ativos(categorias[0], categorias[1]);
+        exibir_distribuicao_ativos(rel);
 
-        if (cod_filtro[0] == '\0') {
-            Relatorio_Exibir_Resumo_Geral_Mensal(categorias[0], colecao, (long long) meta_cent, meta_pct);
+        if (conta_invest == NULL) {
+            exibir_resumo_geral_mensal(rel, (long long) meta_cent, meta_pct);
         } else {
-            Conta *conta_invest = Tabela_Contas_Buscar(tabela, cod_filtro);
-            if (conta_invest) {
-                Relatorio_Exibir_Carteira_Investimentos(conta_invest, colecao, (long long) meta_cent);
-                Relatorio_Exibir_Aportes_Mensais(cod_filtro, colecao, meta_pct);
-            } else {
-                cod_filtro[0] = '\0';
-            }
+            exibir_carteira_investimentos(rel, (long long) meta_cent);
+            exibir_aportes_mensais(rel, meta_pct);
         }
+
+        Relatorio_Investimentos_Destruir(rel);
 
         printf("-----------------------------------------------------------------------------\n");
         printf("[1] Filtrar conta/carteira (ex: 1.4, 1.3)   [2] Ver visao geral\n");
         printf("[3] Definir meta de valor (R$)              [4] Definir meta mensal (%%)\n");
         printf("[0] Voltar ao menu principal\nOpcao: ");
 
-        if (scanf("%d", &opt) != 1) {
+        int lido = scanf("%d", &opt);
+        if (lido == EOF) {
+            break;
+        }
+        if (lido != 1) {
             Limpar_Buffer();
             opt = -1;
             continue;
@@ -1467,6 +1813,7 @@ void Menu_Relatorio_Investimentos(Conta **categorias, const Tabela_Contas *tabel
             printf("Codigo da conta de Ativo (ex: 1.4 ou 1.3): ");
             if (scanf(" %63s", nova_conta) != 1) {
                 Limpar_Buffer();
+                if (feof(stdin)) break;
                 continue;
             }
             Limpar_Buffer();
@@ -1588,7 +1935,11 @@ int Menu_Principal(Conta **categorias, Tabela_Contas *tabela, Colecao_Lancamento
     printf("[0]  Desligar o MINUS\n\n\nOpcao: ");
 
     int opt = -1;
-    if (scanf("%d", &opt) != 1) {
+    int lido = scanf("%d", &opt);
+    if (lido == EOF) {
+        return SAIR;
+    }
+    if (lido != 1) {
         Limpar_Buffer();
         return CONTINUAR;
     }
