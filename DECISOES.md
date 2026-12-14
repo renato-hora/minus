@@ -639,10 +639,7 @@ Considerando $M$ o total de lançamentos efetivados, $P$ a quantidade média de 
 Todo o período, `[18] Despesas por categoria`: total de despesas de R$ 14.815,00, igual ao saldo devedor de `4 - Despesa` no balancete. As três maiores categorias são Moradia (R$ 6.480,25, 43,7%, marcada como maior gasto), Alimentação (R$ 2.923,65, 19,7%) e Impostos e INSS (R$ 1.920,00, 13,0%). A menor é Assinaturas (R$ 224,40, 1,5%).
 
 
-
-# Decisões de Arquitetura e Estruturas de Dados — Extrato de Conta por Período
-
-## Funcionalidade — Extrato de Conta por Período com Saldo Acumulado (`extrato.h`, `extrato.c` e `interface.c`)
+## 5. Relatório obrigatório: Extrato de Conta por Período com Saldo Acumulado (`extrato.h`, `extrato.c` e `interface.c`)
 
 ### (a) Estruturas de dados escolhidas e finalidade
 
