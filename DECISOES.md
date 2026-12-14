@@ -594,6 +594,50 @@ Todo o período: débitos = créditos = R$ 57.735,60 e saldos devedores = credor
 - **`dados_demo.dat`:** base realista de **4 meses** (setembro a dezembro de 2026) gerada via `Arquivo_Salvar`, com **32 subcontas** em até 3 níveis hierárquicos (incluindo `4.1` a `4.10` para exercitar a ordenação numérica e `1.4 Investimentos` com renda fixa e variável), **74 lançamentos efetivados** (abertura com 7 partidas, salários com desconto de INSS, pagamento misto, estorno, aportes/rendimentos e todos os 5 atributos de bits) e **4 agendamentos futuros**.
 - **`extrato_demo.csv`:** arquivo texto de teste com 7 movimentações válidas (datas com `/` e `-`, decimais com `,` e `.`, entradas, saídas e 1 lançamento futuro) e 3 linhas malformadas para demonstrar o relatório de erros.
 
+## 4. Relatório Livre: Despesas por Categoria (`relatorio_despesas.h` / `relatorio_despesas.c` e `interface.c`)
+
+Disponível no menu principal em **`[18] Despesas por categoria`**. Mostra, em um período escolhido (todo o período ou duas datas), quanto foi gasto em cada categoria de despesa, com percentual do total e um gráfico de barras em ASCII. A categoria de maior gasto é marcada com `<- maior gasto`.
+
+### (a) Quais estruturas de dados foram escolhidas e para quê
+
+* **Categoria:** cada filha direta da conta raiz `4 - Despesa` (por exemplo `4.1 Moradia`, `4.2 Alimentacao`). O total de uma categoria soma **toda a sua subárvore**, então uma partida em `4.1.2` entra em `4.1`. A pertinência é testada por `codigo_pertence_subarvore`, que compara o prefixo e exige que o próximo caractere seja `'\0'` ou `'.'` (assim `4.1` não captura `4.10`).
+* **Vetor de `Item_Categoria`** (`categoria` + `total_centavos`), alocado uma vez com `malloc` com uma posição por categoria e ordenado por total decrescente com `qsort` (empate resolvido pelo código da conta).
+* **Cálculo do total:** percorre os lançamentos efetivados cuja data (`AAAA/MM/DD`) está no período, com a mesma regra de comparação do balancete (`strncmp` com 10 caracteres). Para cada partida na subárvore de Despesa, soma `+valor` se for débito e `-valor` se for crédito, que é a natureza devedora da conta de despesa. Assim, estornos e devoluções abatem o gasto.
+* **Exibição:** a tabela mostra código, nome, total em R$, percentual e a barra de 30 posições (`#` cheio, `-` vazio, proporcional ao percentual). Categorias com total zero ou negativo no período não aparecem, e o rodapé mostra o total de despesas.
+* **Separação de responsabilidades:** `relatorio_despesas.c` só calcula e imprime. Quem lê a opção, pede as datas e valida o período é `Menu_Despesas_Por_Categoria`, em `interface.c`.
+
+### (b) Por que essas escolhas atendem melhor aos requisitos que as alternativas consideradas
+
+1. **Agrupar por filha direta de Despesa vs. listar cada conta folha:** o plano de contas tem até 3 níveis, e 29 subcontas em um gráfico ficariam ilegíveis. Agrupar pelo primeiro nível dá poucas barras que contam a história ("onde o dinheiro vai"), e quem quiser o detalhe tem o balancete e o extrato.
+2. **Calcular a partir dos lançamentos vs. ler o saldo das contas:** o saldo guardado na conta é o acumulado desde sempre, e o relatório precisa de um **período**. Somar as partidas dentro das datas é o mesmo critério do balancete, então os valores são comparáveis.
+3. **Centavos inteiros (`long long`) nas somas vs. `double`:** a soma é exata. O `double` só é usado na hora de exibir o valor e de calcular o percentual da barra.
+4. **Débito menos crédito vs. somar só débitos:** um estorno ou reembolso lançado como crédito na conta de despesa deve reduzir o gasto, senão o relatório mostraria mais despesa do que realmente houve.
+5. **Barra proporcional ao total vs. ao maior valor:** com a barra baseada no percentual do total, a leitura é direta ("Moradia é 43,7% do que gastei").
+6. **Barra em ASCII puro, sem cores ANSI:** funciona em qualquer terminal e atende ao pedido do enunciado de gráfico de barras em ASCII.
+7. **Ordenar do maior para o menor e marcar o maior gasto:** em um relatório de despesas, o que importa é onde está o peso, então o "maior vilão" aparece na primeira linha e destacado.
+8. **Considerar só lançamentos efetivados:** lançamentos agendados ainda não aconteceram, e o balancete adota o mesmo critério. O relatório avisa isso no cabeçalho.
+
+### (c) Custo (tempo de execução e espaço) das operações principais
+
+Considerando $M$ o total de lançamentos efetivados, $P$ a quantidade média de partidas por lançamento, $C$ o número de categorias (filhas diretas de Despesa) e $B = 30$ a largura da barra:
+
+* **Percurso dos lançamentos:** $\mathcal{O}(M)$ acessos à coleção, cada um em $\mathcal{O}(1)$ pelo cache de cursor, já que o acesso é sequencial.
+* **Classificação de cada partida:** até $C$ testes de prefixo por partida, cada um proporcional ao tamanho do código da conta (limitado e pequeno). Total de $\mathcal{O}(M \times P \times C)$.
+* **Ordenação das categorias (`qsort`):** $\mathcal{O}(C \log C)$.
+* **Exibição:** $\mathcal{O}(C \times B)$, ou seja, $\mathcal{O}(C)$.
+* **Total:** $\mathcal{O}(M \times P \times C + C \log C)$ de tempo e $\mathcal{O}(C)$ de espaço. Como $C$ é pequeno (10 nos dados de demonstração), na prática o custo é linear em $M \times P$.
+
+| Operação | Tempo | Espaço auxiliar |
+| :--- | :---: | :---: |
+| `codigo_pertence_subarvore` | $\mathcal{O}(1)$ (código curto) | $\mathcal{O}(1)$ |
+| Acumular totais por categoria | $\mathcal{O}(M \times P \times C)$ | $\mathcal{O}(C)$ |
+| Ordenar categorias (`qsort`) | $\mathcal{O}(C \log C)$ | $\mathcal{O}(1)$ |
+| `imprimir_barra` | $\mathcal{O}(B)$ | $\mathcal{O}(1)$ |
+| `Relatorio_Exibir_Despesas_Por_Categoria` | $\mathcal{O}(M \times P \times C + C \log C)$ | $\mathcal{O}(C)$ |
+
+### Evidência (base `dados_demo.dat`)
+Todo o período, `[18] Despesas por categoria`: total de despesas de R$ 14.815,00, igual ao saldo devedor de `4 - Despesa` no balancete. As três maiores categorias são Moradia (R$ 6.480,25, 43,7%, marcada como maior gasto), Alimentação (R$ 2.923,65, 19,7%) e Impostos e INSS (R$ 1.920,00, 13,0%). A menor é Assinaturas (R$ 224,40, 1,5%).
+
 
 
 # Decisões de Arquitetura e Estruturas de Dados — Extrato de Conta por Período
