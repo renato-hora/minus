@@ -596,7 +596,7 @@ Todo o período: débitos = créditos = R$ 57.735,60 e saldos devedores = credor
 
 ## 4. Relatório Livre: Despesas por Categoria (`relatorio_despesas.h` / `relatorio_despesas.c` e `interface.c`)
 
-Disponível no menu principal em **`[18] Despesas por categoria`**. Mostra, em um período escolhido (todo o período ou duas datas), quanto foi gasto em cada categoria de despesa, com percentual do total e um gráfico de barras em ASCII. A categoria de maior gasto é marcada com `<- maior gasto`.
+Disponível no menu principal em **`[18] Despesas por categoria`**. Mostra, em um período escolhido (todo o período ou duas datas), quanto foi gasto em cada categoria de despesa, com percentual do total e um gráfico de barras em ASCII. A categoria de maior gasto é marcada com `<- maior gasto` ao lado.
 
 ### (a) Quais estruturas de dados foram escolhidas e para quê
 
@@ -613,7 +613,7 @@ Disponível no menu principal em **`[18] Despesas por categoria`**. Mostra, em u
 3. **Centavos inteiros (`long long`) nas somas vs. `double`:** a soma é exata. O `double` só é usado na hora de exibir o valor e de calcular o percentual da barra.
 4. **Débito menos crédito vs. somar só débitos:** um estorno ou reembolso lançado como crédito na conta de despesa deve reduzir o gasto, senão o relatório mostraria mais despesa do que realmente houve.
 5. **Barra proporcional ao total vs. ao maior valor:** com a barra baseada no percentual do total, a leitura é direta ("Moradia é 43,7% do que gastei").
-6. **Barra em ASCII puro, sem cores ANSI:** funciona em qualquer terminal e atende ao pedido do enunciado de gráfico de barras em ASCII.
+6. **Barra em ASCII puro, sem cores ANSI:** funciona em qualquer terminal e atende a recomendação de gráfico de barras em ASCII.
 7. **Ordenar do maior para o menor e marcar o maior gasto:** em um relatório de despesas, o que importa é onde está o peso, então o "maior vilão" aparece na primeira linha e destacado.
 8. **Considerar só lançamentos efetivados:** lançamentos agendados ainda não aconteceram, e o balancete adota o mesmo critério. O relatório avisa isso no cabeçalho.
 
