@@ -603,12 +603,12 @@ Disponível no menu principal em **`[18] Despesas por categoria`**. Mostra, em u
 * **Categoria:** cada filha direta da conta raiz `4 - Despesa` (por exemplo `4.1 Moradia`, `4.2 Alimentacao`). O total de uma categoria soma **toda a sua subárvore**, então uma partida em `4.1.2` entra em `4.1`. A pertinência é testada por `codigo_pertence_subarvore`, que compara o prefixo e exige que o próximo caractere seja `'\0'` ou `'.'` (assim `4.1` não captura `4.10`).
 * **Vetor de `Item_Categoria`** (`categoria` + `total_centavos`), alocado uma vez com `malloc` com uma posição por categoria e ordenado por total decrescente com `qsort` (empate resolvido pelo código da conta).
 * **Cálculo do total:** percorre os lançamentos efetivados cuja data (`AAAA/MM/DD`) está no período, com a mesma regra de comparação do balancete (`strncmp` com 10 caracteres). Para cada partida na subárvore de Despesa, soma `+valor` se for débito e `-valor` se for crédito, que é a natureza devedora da conta de despesa. Assim, estornos e devoluções abatem o gasto.
-* **Exibição:** a tabela mostra código, nome, total em R$, percentual e a barra de 30 posições (`#` cheio, `-` vazio, proporcional ao percentual). Categorias com total zero ou negativo no período não aparecem, e o rodapé mostra o total de despesas.
+* **Exibição:** a tabela mostra código, nome, total em R$, percentual e a barra de 30 posições (`=` cheio, `.` vazio, proporcional ao percentual). Categorias com total zero ou negativo no período não aparecem, e o rodapé mostra o total de despesas.
 * **Separação de responsabilidades:** `relatorio_despesas.c` só calcula e imprime. Quem lê a opção, pede as datas e valida o período é `Menu_Despesas_Por_Categoria`, em `interface.c`.
 
 ### (b) Por que essas escolhas atendem melhor aos requisitos que as alternativas consideradas
 
-1. **Agrupar por filha direta de Despesa vs. listar cada conta folha:** o plano de contas tem até 3 níveis, e 29 subcontas em um gráfico ficariam ilegíveis. Agrupar pelo primeiro nível dá poucas barras que contam a história ("onde o dinheiro vai"), e quem quiser o detalhe tem o balancete e o extrato.
+1. **Agrupar por filha direta de Despesa vs. listar cada conta folha:** o plano de contas tem até 3 níveis, e 32 subcontas em um gráfico ficariam ilegíveis. Agrupar pelo primeiro nível dá poucas barras que contam a história ("onde o dinheiro vai"), e quem quiser o detalhe tem o balancete e o extrato.
 2. **Calcular a partir dos lançamentos vs. ler o saldo das contas:** o saldo guardado na conta é o acumulado desde sempre, e o relatório precisa de um **período**. Somar as partidas dentro das datas é o mesmo critério do balancete, então os valores são comparáveis.
 3. **Centavos inteiros (`long long`) nas somas vs. `double`:** a soma é exata. O `double` só é usado na hora de exibir o valor e de calcular o percentual da barra.
 4. **Débito menos crédito vs. somar só débitos:** um estorno ou reembolso lançado como crédito na conta de despesa deve reduzir o gasto, senão o relatório mostraria mais despesa do que realmente houve.
@@ -656,8 +656,8 @@ Todo o período, `[18] Despesas por categoria`: total de despesas de R$ 14.815,0
 
 * **Construção do extrato por período (`Extrato_Criar_Periodo`):** $O(N \cdot P + K \log K)$, onde $N$ é o total de lançamentos efetivados na coleção, $P$ é o número médio de partidas por lançamento (verificadas na filtragem por conta e intervalo de datas) e $K$ é a quantidade de lançamentos encontrados dentro do período $[data\_inicial, data\_final]$ ($K \le N$). A ordenação via `qsort` custa $O(K \log K)$ e o cálculo sequencial do saldo acumulado linha a linha custa $O(K)$.
 * **Consulta de quantidade, lançamento, variação e saldo acumulado (`Extrato_Quantidade`, `Extrato_Obter_Lancamento`, `Extrato_Obter_Variacao_Conta`, `Extrato_Obter_Saldo_Acumulado`):** $O(1)$ por indexação direta no vetor contíguo `itens_periodo`.
-* **Liberação de memória (`Extrato_Destruir`):** $O(K)$ para liberar o vetor `itens_periodo` e a estrutura `Extrato`, sem destruir os `Lancamento *` (cuja posse permanece na `Colecao_Lancamentos`).
+* **Liberação de memória (`Extrato_Destruir`):** $O(1)$ para liberar o vetor contíguo `itens_periodo` e a estrutura `Extrato` (e $O(K)$ apenas ao percorrer os nós encadeados do extrato navegável), sem destruir os `Lancamento *` (cuja posse permanece na `Colecao_Lancamentos`).
 ### Legenda de grandezas
-- **K**: quantidade total de lançamentos na `Colecao_Lancamentos` percorridos na filtragem.
-- **N**: quantidade de lançamentos da conta selecionada que caem dentro do período `[data_inicial, data_final]`.
+- **N**: quantidade total de lançamentos efetivados na `Colecao_Lancamentos` percorridos na filtragem.
+- **K**: quantidade de lançamentos da conta selecionada que caem dentro do período `[data_inicial, data_final]`.
 - **P**: quantidade de partidas de um lançamento ao verificar se ele toca a conta e qual o valor/tipo.
