@@ -1,0 +1,11 @@
+data;descricao;valor
+2026/09/19;Cafe da Manha Padaria Central;-18,90
+2026/10/08;Farmacia Pague Menos;-64.50
+2026/11/03;Uber Viagem Universidade;-22.40
+2026/11/21;Lanchonete Campus;-31.00
+2026-12-04;Reembolso Amigo Pix;85.00
+2026/12/11;Supermercado Bairro;-114.75
+2026/12/18;Assinatura Clube Livros;-39.90
+2026/02/30;Data inexistente teste erro;-50.00
+2026/12/10;Linha malformada sem valor
+2026/12/12;Valor zerado teste erro;0.00
